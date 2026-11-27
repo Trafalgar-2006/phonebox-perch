@@ -42,6 +42,18 @@ public class TrackpadTests : IDisposable
     }
 
     [Fact]
+    public void TapsZoomAndSlidingStepsReachTheirSeams()
+    {
+        TrackpadHandler.Execute(new TrackpadPayload("tap3", null, null, null, null));
+        TrackpadHandler.Execute(new TrackpadPayload("swipe4up", null, null, null, 3));
+        TrackpadHandler.Execute(new TrackpadPayload("swipe4up", null, null, null, 9999)); // a step count is bounded
+        TrackpadHandler.Execute(new TrackpadPayload("zoom", null, null, null, 120));
+        TrackpadHandler.Execute(new TrackpadPayload("zoom", null, null, null, -5000));
+        TrackpadHandler.Execute(new TrackpadPayload("zoom", null, null, null, double.NaN));
+        Assert.Equal([new("tap3", 0, 0, 0), new("swipe4up", 0, 0, 3), new("swipe4up", 0, 0, 100), new("zoom", 0, 0, 120), new KeySender.MouseCall("zoom", 0, 0, -1000)], _calls);
+    }
+
+    [Fact]
     public void MouseMethodsInvokeTestSeam()
     {
         KeySender.MouseMove(5, -3);
