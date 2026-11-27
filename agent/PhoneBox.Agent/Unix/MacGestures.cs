@@ -24,7 +24,8 @@ internal static class MacGestures
     internal static Action Resolve(string type, Func<string, int?> trackpad, Func<string, bool?> dock)
     {
         var m = Name.Match(type);
-        if (!m.Success) return Action.None;
+        // three- and four-finger taps are Windows touchpad gestures
+        if (!m.Success || m.Groups["tap"].Success) return Action.None;
         bool On(string key, bool whenMissing) => (trackpad(key) ?? (whenMissing ? 2 : 0)) == 2;
         bool Switch(string key) => dock(key) ?? true;
 

@@ -723,9 +723,13 @@ app.MapPost("/api/immich/albums", async (ImmichAlbumsRequest body, PhotoFrame ph
 // Dictation (widget): text the phone recognized, typed into the app in front (only if that widget allows it).
 // The text is in the query: the phone's WebView sees no request bodies, so its transport (USB and Wi-Fi) sends POSTs
 // without one, like every other panel request. Kestrel's request line (16 KB) bounds it; request URLs aren't logged.
-app.MapPost("/api/dictate", async (string? widget, string? text, HttpRequest req, Dictation dictation, CancellationToken ct) =>
+// Its keyboard sends back (Backspaces), typed (text as written) and key (one combo) instead of text.
+app.MapPost("/api/dictate", async (string? widget, string? text, int? back, string? typed, string? key, HttpRequest req, Dictation dictation, CancellationToken ct) =>
 {
-    var (status, error) = await dictation.TypeAsync(req.Headers["X-PhoneBox-Device"].ToString(), widget, text, ct);
+    var device = req.Headers["X-PhoneBox-Device"].ToString();
+    var (status, error) = back is not null || typed is not null || key is not null
+        ? await dictation.KeyboardAsync(device, widget, back ?? 0, typed, key, ct)
+        : await dictation.TypeAsync(device, widget, text, ct);
     return error is null ? Results.Ok(new { ok = true }) : Results.Json(new { error }, statusCode: status);
 });
 

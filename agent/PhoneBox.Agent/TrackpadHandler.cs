@@ -10,8 +10,10 @@ public static class TrackpadHandler
     private const int MaxMovementDelta = 500;
     private const int MaxScrollDelta = 1000;
 
-    /// <summary>The multi-finger gestures the phone sends: <c>swipe3up</c>, <c>swipe4left</c>, <c>spread</c>, <c>pinch</c>.</summary>
-    internal static readonly Regex GestureName = new("^(?:swipe(?<n>[34])(?<dir>up|down|left|right)|(?<pinch>spread|pinch))$", RegexOptions.Compiled);
+    /// <summary>The multi-finger gestures the phone sends: <c>swipe3up</c>, <c>swipe4left</c>, <c>tap3</c>, <c>spread</c>, <c>pinch</c>.</summary>
+    internal static readonly Regex GestureName = new("^(?:swipe(?<n>[34])(?<dir>up|down|left|right)|tap(?<tap>[34])|(?<pinch>spread|pinch))$", RegexOptions.Compiled);
+    /// <summary>The most steps one swipe sends while its fingers slide on (the volume, say).</summary>
+    private const int MaxGestureStep = 100;
 
     public static bool IsAllowed(AgentConfig config) =>
         config.Widgets(enabledPagesOnly: true).Any(w => w.Type == "trackpad" && w.Bool("control") == true);
@@ -107,9 +109,24 @@ public static class TrackpadHandler
                 if (hDelta != 0) KeySender.MouseHorizontalScroll(hDelta);
                 break;
             }
+            case "zoom":
+            {
+                // two fingers spreading or pinching: Ctrl + the wheel, as the touchpad zooms
+                var zoomVal = msg.Delta;
+                var zoom = zoomVal is not null && double.IsFinite(zoomVal.Value)
+                    ? Math.Clamp((int)Math.Round(zoomVal.Value), -MaxScrollDelta, MaxScrollDelta) : 0;
+                if (zoom != 0) KeySender.MouseZoom(zoom);
+                break;
+            }
             default:
-                // swipe3up, swipe4left, spread, pinch...: macOS only; anything else is ignored
-                if (action is not null && GestureName.IsMatch(action)) KeySender.MouseGesture(action, onFailure);
+                // swipe3up, swipe4left, tap3, spread, pinch...: what the computer's own touchpad settings say; anything
+                // else is ignored. Delta numbers the steps of a swipe whose fingers slide on (0 is the swipe itself).
+                if (action is not null && GestureName.IsMatch(action))
+                {
+                    var stepVal = msg.Delta;
+                    var step = stepVal is not null && double.IsFinite(stepVal.Value) ? Math.Clamp((int)stepVal.Value, 0, MaxGestureStep) : 0;
+                    KeySender.MouseGesture(action, onFailure, step);
+                }
                 break;
         }
     }

@@ -115,6 +115,55 @@ public sealed class DictationTests : IDisposable
     }
 
     [Fact]
+    public async Task TheKeyboardTypesAsWrittenAfterItsBackspaces()
+    {
+        // autocorrect turned "helo" into "hello ": one Backspace, then "lo ", spaces kept and nothing added
+        Assert.Equal((200, (string?)null), await Make(enter: true).KeyboardAsync(null, "p/d", 1, "lo  ", null, default));
+        Assert.Equal(["backspace"], _keys);
+        Assert.Equal(["lo  "], _typed);
+        // a pasted line break stays a space, one for one, so it never runs a command
+        await Make().KeyboardAsync(null, "p/d", 0, "a\nb", null, default);
+        Assert.Equal("a b", _typed[^1]);
+    }
+
+    [Theory]
+    [InlineData("enter", "enter")]
+    [InlineData("Ctrl+C", "ctrl+c")]
+    [InlineData("ctrl+shift+left", "ctrl+shift+left")]
+    [InlineData("alt+f4", "alt+f4")]
+    [InlineData("win", "win")]
+    public async Task TheKeyboardPressesAKeyboardsKeys(string key, string pressed)
+    {
+        Assert.Equal(200, (await Make().KeyboardAsync(null, "p/d", 0, null, key, default)).Status);
+        Assert.Equal([pressed], _keys);
+    }
+
+    [Theory]
+    [InlineData("playpause")]   // media keys stay with shortcuts
+    [InlineData("a, b")]        // one combo, not a macro
+    [InlineData("numpad3")]
+    [InlineData("f13")]
+    [InlineData("nonsense")]
+    public async Task OtherKeysAreRefused(string key)
+    {
+        Assert.Equal(400, (await Make().KeyboardAsync(null, "p/d", 0, null, key, default)).Status);
+        Assert.Empty(_keys);
+    }
+
+    [Fact]
+    public async Task TheKeyboardKeepsToTheSameSwitchAndLimits()
+    {
+        Assert.Equal(403, (await Make(control: false).KeyboardAsync(null, "p/d", 0, "x", "enter", default)).Status);
+        Assert.Equal(413, (await Make().KeyboardAsync(null, "p/d", Dictation.MaxChars + 1, null, null, default)).Status);
+        Assert.Equal(413, (await Make().KeyboardAsync(null, "p/d", 0, new string('a', Dictation.MaxChars + 1), null, default)).Status);
+        Assert.Equal(400, (await Make().KeyboardAsync(null, "p/d", 0, "", null, default)).Status);
+        _focused = new("regedit", true);
+        Assert.Equal(409, (await Make().KeyboardAsync(null, "p/d", 0, null, "ctrl+v", default)).Status);
+        Assert.Empty(_typed);
+        Assert.Empty(_keys);
+    }
+
+    [Fact]
     public async Task ARefusedTypingIsReported()
     {
         var d = Make();
