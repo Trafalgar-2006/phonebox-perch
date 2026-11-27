@@ -423,6 +423,8 @@
       's.lhm.connected': "Sensor source connected",
       's.lhm.unavailable': "Sensor source unavailable",
       's.lhm.setup': "For CPU temperature, CPU power and additional GPU readings on Windows, enable Options › Remote Web Server › Run on port {port}.",
+      's.gpu.nvidiaSmi': "Read NVIDIA cards with nvidia-smi",
+      's.gpu.nvidiaSmiHint': "Turn this off if your screens go black for a moment while PhoneBox runs. nvidia-smi is then never started, and LibreHardwareMonitor (or Windows) supplies the GPU readings.",
       's.lhm.port': 'Port',
       's.pages.screenHidden': '{n} widgets sit on rows this screen does not show.',
       's.display.tabletRows': 'More rows on a tablet',
