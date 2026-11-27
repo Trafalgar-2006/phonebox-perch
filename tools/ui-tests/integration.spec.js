@@ -761,7 +761,8 @@ test('the Trackpad widget sends a tap through the phone bridge when mouse contro
     window.Android = {
       battery: () => '{}', version: () => 'test', haptic() {}, buzz() {}, setBrightness() {}, setVolumeKeys() {}, is24Hour: () => true,
       transport: () => 'usb', pcs: () => '[]',
-      trackpad: (key, type) => { if (key === 'pb-key-test') window.__tp.push(type); },
+      // the steps a swipe sends while its fingers slide on (delta > 0) are tested on their own
+      trackpad: (key, type, dx, dy, delta) => { if (key === 'pb-key-test' && !(/^swipe/.test(type) && delta)) window.__tp.push(type); },
     };
   });
   const page = await ctx.newPage();
@@ -786,7 +787,8 @@ test('the Trackpad widget sends multi-finger gestures: swipes, spread and pinch'
     window.Android = {
       battery: () => '{}', version: () => 'test', haptic() {}, buzz() {}, setBrightness() {}, setVolumeKeys() {}, is24Hour: () => true,
       transport: () => 'usb', pcs: () => '[]',
-      trackpad: (key, type) => { if (key === 'pb-key-test') window.__tp.push(type); },
+      // the steps a swipe sends while its fingers slide on (delta > 0) are tested on their own
+      trackpad: (key, type, dx, dy, delta) => { if (key === 'pb-key-test' && !(/^swipe/.test(type) && delta)) window.__tp.push(type); },
     };
   });
   const page = await ctx.newPage();
@@ -838,7 +840,8 @@ test('a gesture is judged on all the fingers together, and the fingers left down
     window.Android = {
       battery: () => '{}', version: () => 'test', haptic() {}, buzz() {}, setBrightness() {}, setVolumeKeys() {}, is24Hour: () => true,
       transport: () => 'usb', pcs: () => '[]',
-      trackpad: (key, type) => { if (key === 'pb-key-test') window.__tp.push(type); },
+      // the steps a swipe sends while its fingers slide on (delta > 0) are tested on their own
+      trackpad: (key, type, dx, dy, delta) => { if (key === 'pb-key-test' && !(/^swipe/.test(type) && delta)) window.__tp.push(type); },
     };
   });
   const page = await ctx.newPage();
@@ -961,16 +964,88 @@ test('a gesture is judged on all the fingers together, and the fingers left down
   await ctx.close();
 });
 
+// Windows: three or four fingers tap, a swipe's fingers sliding on send steps (the agent changes the volume with them where the
+// PC's touchpad does), two fingers pinch to zoom, and "Tap twice and drag" drags on a second touch.
+test('the Trackpad widget works like a Windows touchpad: taps, sliding steps, pinch zoom, tap twice and drag', async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 780, height: 360 } });
+  await ctx.addInitScript(() => {
+    window.__phoneboxKey = 'pb-key-test';
+    window.__demoOs = 'windows';
+    window.__tp = [];
+    window.Android = {
+      battery: () => '{}', version: () => 'test', haptic() {}, buzz() {}, setBrightness() {}, setVolumeKeys() {}, is24Hour: () => true,
+      transport: () => 'usb', pcs: () => '[]',
+      trackpad: (key, type, dx, dy, delta) => {
+        if (key === 'pb-key-test') window.__tp.push(delta && type !== 'move' && type !== 'scroll' ? `${type}:${delta}` : type);
+      },
+    };
+  });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await layout(page, [widget('trackpad', { control: true, scrollBar: 'none', tapDrag: true })]);
+  const play = (steps) => page.evaluate(async (steps) => {
+    const pad = document.querySelector('.deck-trackpad');
+    for (const [type, id, x, y] of steps) {
+      if (type === 'wait') { await new Promise((r) => setTimeout(r, id)); continue; }
+      pad.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true }));
+    }
+  }, steps);
+  const fingers = (type, n, y, from = 200) => Array.from({ length: n }, (_, i) => [type, 10 + i, from + i * 60, y]);
+  const sent = () => page.evaluate(() => window.__tp.splice(0));
+  const collapsed = (list) => list.filter((t, i) => t !== list[i - 1]);
+
+  await play([...fingers('pointerdown', 3, 150), ['wait', 30], ...fingers('pointerup', 3, 150)]);
+  expect(await sent()).toEqual(['tap3']);
+  await play([...fingers('pointerdown', 4, 150), ['wait', 30], ...fingers('pointerup', 4, 150)]);
+  expect(await sent()).toEqual(['tap4']);
+
+  // four fingers up, sliding on up, then back down: the swipe, a step for every 30 px more, the other way when they turn
+  await play([
+    ...fingers('pointerdown', 4, 250), ...fingers('pointermove', 4, 180), ['wait', 40],
+    ...fingers('pointermove', 4, 145), ['wait', 20], ...fingers('pointermove', 4, 110), ['wait', 20],
+    ...fingers('pointermove', 4, 150), ['wait', 20], ...fingers('pointerup', 4, 150),
+  ]);
+  expect(await sent()).toEqual(['swipe4up', 'swipe4up:1', 'swipe4up:2', 'swipe4down:3']);
+
+  // two fingers spreading, then pinching: Ctrl + the wheel, a notch (120) for every 40 px, and no scroll or right click
+  await play([
+    ['pointerdown', 20, 300, 150], ['pointerdown', 21, 360, 150],
+    ['pointermove', 20, 260, 150], ['pointermove', 21, 400, 150], ['pointermove', 20, 220, 150], ['pointermove', 21, 440, 150],
+    ['pointermove', 20, 300, 150], ['pointermove', 21, 360, 150], ['wait', 30],
+    ['pointerup', 20, 300, 150], ['pointerup', 21, 360, 150], ['wait', 30],
+  ]);
+  expect(await sent()).toEqual(['zoom:120', 'zoom:120', 'zoom:120', 'zoom:-240', 'zoom:-240']);
+
+  // tap, then touch again and move: the first tap's click waits and becomes the press of a drag
+  await play([
+    ['pointerdown', 30, 300, 150], ['wait', 30], ['pointerup', 30, 300, 150], ['wait', 60],
+    ['pointerdown', 31, 300, 150], ['pointermove', 31, 330, 150], ['wait', 20], ['pointermove', 31, 360, 160], ['wait', 30],
+    ['pointerup', 31, 360, 160], ['wait', 300],
+  ]);
+  expect(collapsed(await sent())).toEqual(['mousedown', 'move', 'mouseup']);
+  // a tap alone clicks a moment later; two quick taps are a double click
+  await play([['pointerdown', 40, 300, 150], ['wait', 30], ['pointerup', 40, 300, 150], ['wait', 300]]);
+  expect(await sent()).toEqual(['click']);
+  await play([
+    ['pointerdown', 41, 300, 150], ['wait', 30], ['pointerup', 41, 300, 150], ['wait', 60],
+    ['pointerdown', 42, 300, 150], ['wait', 30], ['pointerup', 42, 300, 150], ['wait', 300],
+  ]);
+  expect(await sent()).toEqual(['click', 'click']);
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
+
 // "Haptic feedback" sets how strong the vibrations are, "Tick while scrolling" turns the scroll ticks on (off by default). The
-// gestures vibrate only for a Mac, and everything goes through the panel's buzz(): night mode and the display's vibration
-// switch silence it.
+// gestures vibrate for a Mac or Windows (which follow their touchpad settings), and everything goes through the panel's buzz():
+// night mode and the display's vibration switch silence it.
 for (const { options, os = 'macos', extra, click, gesture, scroll } of [
   { options: {}, click: '0,14', gesture: '0,20,45,20', scroll: null },
   { options: { scrollHaptics: true }, click: '0,14', gesture: '0,20,45,20', scroll: '0,8' },
   { options: { haptics: 'strong', scrollHaptics: true }, click: '0,25', gesture: '0,36,45,36', scroll: '0,14' },
   { options: { haptics: 'light', scrollHaptics: true }, click: '0,8', gesture: '0,12,45,12', scroll: '0,5' },
   { options: { haptics: 'off', scrollHaptics: true }, click: null, gesture: null, scroll: null },
-  { options: { scrollHaptics: true }, os: 'windows', click: '0,14', gesture: null, scroll: '0,8' },
+  { options: { scrollHaptics: true }, os: 'windows', click: '0,14', gesture: '0,20,45,20', scroll: '0,8' },
   { options: { scrollHaptics: true }, os: 'linux', click: '0,14', gesture: null, scroll: '0,8' },
   { options: { scrollHaptics: true }, extra: { display: { vibrate: false } }, click: null, gesture: null, scroll: null },
 ]) {

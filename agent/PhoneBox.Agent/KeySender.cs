@@ -270,11 +270,31 @@ public static class KeySender
         INPUT[] inputs = [MouseInput(0, 0, 0, MOUSEEVENTF_LEFTUP)];
         SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
     }
-    /// <summary>The Trackpad widget's multi-finger gestures are a macOS feature; elsewhere they are ignored.</summary>
-    public static bool MouseGesture(string type, Action<Exception>? onFailure = null)
+    /// <summary>Ctrl + the wheel in one go, so Ctrl is never left down: how a touchpad's pinch zooms.</summary>
+    public static void MouseZoom(int delta)
     {
-        if (TestMouseSink is not null) { TestMouseSink(new MouseCall(type, 0, 0, 0)); return true; }
-        return false;
+        if (delta == 0) return;
+        if (TestMouseSink is not null) { TestMouseSink(new MouseCall("zoom", 0, 0, delta)); return; }
+        INPUT[] inputs = [Key(0xA2, false), MouseInput(0, 0, (uint)delta, MOUSEEVENTF_WHEEL), Key(0xA2, true)];
+        SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
+    }
+
+    public static void MouseMiddleClick()
+    {
+        if (TestMouseSink is not null) { TestMouseSink(new MouseCall("middleClick", 0, 0, 0)); return; }
+        INPUT[] inputs = [MouseInput(0, 0, 0, 0x0020 /* MIDDLEDOWN */), MouseInput(0, 0, 0, 0x0040 /* MIDDLEUP */)];
+        SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
+    }
+
+    /// <summary>
+    /// A three- or four-finger swipe or tap from the Trackpad widget, doing what this PC's touchpad settings say (see
+    /// WindowsGestures.cs); <paramref name="step"/> &gt; 0 is a swipe whose fingers slide on.
+    /// </summary>
+    public static bool MouseGesture(string type, Action<Exception>? onFailure = null, int step = 0)
+    {
+        if (TestMouseSink is not null) { TestMouseSink(new MouseCall(type, 0, 0, step)); return true; }
+        try { return WindowsGestures.Run(type, step); }
+        catch (Exception ex) { onFailure?.Invoke(ex); return false; }
     }
 #else
     /// <summary>Presses one parsed combo; false when xdotool, wtype or ydotool failed (macOS throws when it refuses).</summary>
@@ -574,6 +594,12 @@ public static class KeySender
         UnixAction("click", "--repeat", n.ToString(System.Globalization.CultureInfo.InvariantCulture), dir);
     }
 
+    /// <summary>The panel sends a two-finger pinch only to Windows; a Mac or Linux desktop zooms with its own gestures.</summary>
+    public static void MouseZoom(int delta)
+    {
+        if (delta != 0) TestMouseSink?.Invoke(new MouseCall("zoom", 0, 0, delta));
+    }
+
     public static void MouseDown()
     {
         if (TestMouseSink is not null) { TestMouseSink(new MouseCall("mouseDown", 0, 0, 0)); return; }
@@ -592,10 +618,11 @@ public static class KeySender
     /// and what they do follows the Mac's own Trackpad settings (see Unix/MacGestures.cs). The action starts in the
     /// background: it can take a moment and the phone's next movement should not wait for it.
     /// </summary>
-    public static bool MouseGesture(string type, Action<Exception>? onFailure = null)
+    public static bool MouseGesture(string type, Action<Exception>? onFailure = null, int step = 0)
     {
-        if (TestMouseSink is not null) { TestMouseSink(new MouseCall(type, 0, 0, 0)); return true; }
-        if (!OperatingSystem.IsMacOS() || !MacGestures.IsGesture(type)) return false;
+        if (TestMouseSink is not null) { TestMouseSink(new MouseCall(type, 0, 0, step)); return true; }
+        // a Mac acts once per touch: the steps of fingers sliding on are for the Windows volume
+        if (step > 0 || !OperatingSystem.IsMacOS() || !MacGestures.IsGesture(type)) return false;
         // a gesture that macOS refuses (no Accessibility permission, say) is reported to the caller, which has the logger
         Task.Run(() => { try { MacGestures.Run(type); } catch (Exception ex) { onFailure?.Invoke(ex); } });
         return true;

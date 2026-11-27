@@ -1808,6 +1808,20 @@ html.beat-3 .dc-mic.on { opacity: .7; }
 .dc-text { margin-top: 10px; font-size: 16px; max-width: 100%; max-height: 4.2em; overflow-y: auto; touch-action: pan-y; word-break: break-word; }
 .dc-text:empty { display: none; }
 .dc-note { margin-top: 6px; font-size: 13px; color: var(--muted); }
+/* Dictation with its keyboard: the microphone and the field on one line, a keyboard's keys under them */
+.w.dc.kb { align-items: stretch; justify-content: center; gap: 8px; padding: 8px 10px; }
+.kb-line { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.kb .dc-mic { width: 44px; height: 44px; }
+.kb .dc-mic .ico { width: 22px; height: 22px; }
+.kb-field { flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .05); color: var(--text); font: inherit; font-size: 17px; padding: 0 14px; }
+.kb-field::placeholder { color: var(--muted); }
+.kb-field:focus { outline: none; border-color: var(--accent, #60a5fa); background: rgba(255, 255, 255, .08); }
+.kb-field:disabled { opacity: .55; }
+.kb-keys { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.kb-key { min-width: 0; height: 40px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .06); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; padding: 0; transition: background-color .15s, border-color .15s; }
+.kb-key:active { background: rgba(255, 255, 255, .14); transform: scale(.96); }
+.kb-key.on { background: color-mix(in srgb, var(--accent, #60a5fa) 28%, transparent); border-color: var(--accent, #60a5fa); }
+.kb-key:disabled { opacity: .4; }
 /* Settings › Display › controls at the top (#181): the page dots and the Allow / Deny buttons move up, for a panel that
    stands below the screen, where the bottom edge is hard to reach */
 body.controls-top #dots { bottom: auto; top: 0; }
