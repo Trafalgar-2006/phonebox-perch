@@ -866,7 +866,11 @@ app.MapGet("/api/work/conversation", (string id, ConfigStore cfg, SessionMonitor
 });
 
 // Permission prompts waiting for the phone (posted by an AI coding agent hook).
-app.MapGet("/api/approvals", (ApprovalStore a) => Results.Json(new { items = a.Snapshot() }));
+// now is this agent's clock in epoch ms: the phone's countdown and lock check compare the
+// cards' expiresAt against the agent's now (via its own clock plus the offset), so a phone
+// whose clock drifts neither locks a card early nor rings one back after it is gone.
+app.MapGet("/api/approvals", (ApprovalStore a) =>
+    Results.Json(new { items = a.Snapshot(), now = a.AgentNow() }));
 app.MapPost("/api/approvals/{id}", (string id, string decision, string? value, ApprovalStore a) =>
     a.Decide(id, decision, value) ? Results.Ok() : Results.NotFound());
 
