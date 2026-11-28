@@ -22,12 +22,10 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log) : Backgr
     internal const long MacRefreshIntervalMs = 60_000;
     internal static long RefreshIntervalMs(bool macOS) => macOS ? MacRefreshIntervalMs : ActiveRefreshIntervalMs;
     private volatile IReadOnlyList<DeviceBattery> _devices = [];
-#if WINDOWS
     private readonly object _publishLock = new();
     private IReadOnlyList<DeviceBattery> _btDevices = [];
     private IReadOnlyList<DeviceBattery> _razerDevices = [];
     private Task? _razerTask;
-#endif
     private long _lastRequest = NoRequest;
     private long? _readAt;
 
@@ -47,7 +45,6 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log) : Backgr
             if (wanted && (_readAt is null || now - _readAt.Value > RefreshIntervalMs(OperatingSystem.IsMacOS())))
             {
                 _readAt = now;
-#if WINDOWS
                 try
                 {
                     var bt = await Task.Run(Windows, ct);
@@ -72,10 +69,6 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log) : Backgr
                         }
                     }, ct);
                 }
-#else
-                try { _devices = await Task.Run(Read, ct); }
-                catch (Exception ex) { log.LogDebug("batteries: {Msg}", ex.Message); }
-#endif
             }
             await Task.Delay(1000, ct);
         }
@@ -84,10 +77,6 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log) : Backgr
     private static List<DeviceBattery> SortDevices(IEnumerable<DeviceBattery> list)
         => list.OrderBy(d => d.Kind == "laptop" ? 1 : 0).ThenBy(d => d.Name).ToList();
 
-#if !WINDOWS
-    private static IReadOnlyList<DeviceBattery> Read()
-        => SortDevices(OperatingSystem.IsMacOS() ? MacOs() : Linux());
-#endif
 
     /// <summary>Guesses the kind of device from its name.</summary>
     public static string KindOf(string name)
@@ -140,7 +129,6 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log) : Backgr
         }).ToList();
     }
 
-#if WINDOWS
     // ---------------------------------------------------------------- Windows
     private static List<DeviceBattery> Windows()
     {
@@ -186,84 +174,4 @@ public sealed partial class BatteryMonitor(ILogger<BatteryMonitor> log) : Backgr
     [StructLayout(LayoutKind.Sequential)] private struct SP_DEVINFO_DATA { public uint cbSize; public Guid ClassGuid; public uint DevInst; public IntPtr Reserved; }
     [StructLayout(LayoutKind.Sequential)] private struct DEVPROPKEY { public Guid fmtid; public uint pid; }
 
-#else
-    // ---------------------------------------------------------------- Linux
-    private static List<DeviceBattery> Linux()
-    {
-        var list = new List<DeviceBattery>();
-        foreach (var path in (Sh.Run("upower", "-e") ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            if (path.EndsWith("DisplayDevice") || path.Contains("line_power")) continue;
-            var info = Sh.Run("upower", "-i", path) ?? "";
-            string? Field(string key) => info.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith(key + ":"))?[(key.Length + 1)..].Trim();
-            if (!int.TryParse(Field("percentage")?.TrimEnd('%').Split(',', '.')[0], out var level)) continue;
-            if (Field("present") == "no") continue;
-            var file = Path.GetFileName(path);
-            var kind = file.StartsWith("battery_") ? "laptop" : file.StartsWith("mouse_") ? "mouse" : file.StartsWith("keyboard_") ? "keyboard"
-                : file.StartsWith("headset_") || file.StartsWith("headphones_") ? "headphones" : file.StartsWith("gaming_input_") ? "controller" : null;
-            var name = Field("model") is { Length: > 0 } m ? m : kind == "laptop" ? "Laptop" : file;
-            if (kind == "laptop") name = "This laptop";
-            var state = Field("state");
-            list.Add(new DeviceBattery(name, Math.Clamp(level, 0, 100), kind ?? KindOf(name), state is null ? null : state is "charging" or "fully-charged"));
-        }
-        return list;
-    }
-
-    // ---------------------------------------------------------------- macOS
-    private static List<DeviceBattery> MacOs()
-    {
-        var list = new List<DeviceBattery>();
-        // Magic Mouse / Keyboard / Trackpad and other HID devices that report BatteryPercent
-        var io = Sh.Run("ioreg", "-r", "-l", "-k", "BatteryPercent") ?? "";
-        string? product = null;
-        foreach (var raw in io.Split('\n'))
-        {
-            var line = raw.Trim();
-            var p = System.Text.RegularExpressions.Regex.Match(line, "\"Product\" = \"(.+)\"");
-            if (p.Success) product = p.Groups[1].Value;
-            var b = System.Text.RegularExpressions.Regex.Match(line, "\"BatteryPercent\" = (\\d+)");
-            if (b.Success && product is not null) { list.Add(new DeviceBattery(product, int.Parse(b.Groups[1].Value), KindOf(product), null)); product = null; }
-        }
-        // AirPods and other headphones: system_profiler lists their battery levels
-        try
-        {
-            var json = Sh.RunWithTimeout(8000, "system_profiler", "SPBluetoothDataType", "-json");
-            if (json is not null)
-            {
-                using var doc = JsonDocument.Parse(json);
-                AddMacBluetoothBatteries(doc.RootElement, list);
-            }
-        }
-        catch { }
-        return list;
-    }
-
-    internal static void AddMacBluetoothBatteries(JsonElement root, List<DeviceBattery> list)
-    {
-        if (root.ValueKind != JsonValueKind.Object ||
-            !root.TryGetProperty("SPBluetoothDataType", out var sections) || sections.ValueKind != JsonValueKind.Array) return;
-
-        foreach (var section in sections.EnumerateArray())
-        {
-            if (section.ValueKind != JsonValueKind.Object ||
-                !section.TryGetProperty("device_connected", out var connected) || connected.ValueKind != JsonValueKind.Array) continue;
-
-            foreach (var device in connected.EnumerateArray())
-            {
-                if (device.ValueKind != JsonValueKind.Object) continue;
-                foreach (var prop in device.EnumerateObject())
-                {
-                    if (prop.Value.ValueKind != JsonValueKind.Object) continue;
-                    int? Level(string key) => prop.Value.TryGetProperty(key, out var value) &&
-                        value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString()?.TrimEnd('%'), out var level) ? level : null;
-
-                    var levels = new[] { Level("device_batteryLevelLeft"), Level("device_batteryLevelRight"), Level("device_batteryLevelMain") }.Where(x => x is not null).ToList();
-                    if (levels.Count == 0 || list.Any(d => d.Name == prop.Name)) continue;
-                    var kind = KindOf(prop.Name);
-                    list.Add(new DeviceBattery(prop.Name, levels.Min()!.Value, kind is "other" ? "headphones" : kind, null));
-                }
-            }
-        }
-    }
-#endif
 }

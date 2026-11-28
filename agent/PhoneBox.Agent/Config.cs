@@ -26,19 +26,8 @@ public sealed class AgentConfig
     public LanConfig Lan { get; set; } = new();
     public UpdateConfig Updates { get; set; } = new();
     public ClaudeConfig Claude { get; set; } = new();
-    /// <summary>Symbols for the Stocks widget watchlist.</summary>
-    public List<string> Stocks { get; set; } = [];
-    /// <summary>WorkBuddy sessions and phone approvals (off by default).</summary>
-    public WorkBuddyConfig WorkBuddy { get; set; } = new();
-    /// <summary>Cursor agent-transcript sessions on the AI sessions widget (off by default).</summary>
-    public CursorConfig Cursor { get; set; } = new();
     /// <summary>Clipboard sharing with the paired phone (macOS only; off by default).</summary>
     public BridgeConfig Bridge { get; set; } = new();
-    /// <summary>Antigravity chats on the AI sessions widget (off by default).</summary>
-    public AntigravityConfig Antigravity { get; set; } = new();
-    /// <summary>OpenCode prompts and sessions on the phone; everything is off until the settings page turns it on.</summary>
-    [JsonPropertyName("opencode")]
-    public OpenCodeConfig OpenCode { get; set; } = new();
     public List<PageConfig> Pages { get; set; } = [];
     public List<Shortcut> Shortcuts { get; set; } = [];
     public List<RuleConfig> Rules { get; set; } = [];
@@ -51,8 +40,6 @@ public sealed class AgentConfig
     public List<FeedSource> Feeds { get; set; } = [];
     /// <summary>The Photo frame widget's folder; like the feeds, it never goes to the phone.</summary>
     public PhotoFrameConfig Photos { get; set; } = new();
-    /// <summary>IP cameras for the Camera widget; their addresses (with the passwords in them) never go to the phone.</summary>
-    public CameraConfig Cameras { get; set; } = new();
     /// <summary>Home Assistant address and long-lived access token (the token never goes to the phone).</summary>
     public HomeAssistantConfig HomeAssistant { get; set; } = new();
     /// <summary>OBS Studio's WebSocket server (obs-websocket 5).</summary>
@@ -61,8 +48,6 @@ public sealed class AgentConfig
     public DiscordConfig Discord { get; set; } = new();
     /// <summary>App console widget: key and dial bindings per app (the phone gets labels and ids, not the keys to press).</summary>
     public ConsoleConfig Console { get; set; } = new();
-    /// <summary>Steam friends presence (the Web API key stays on this computer and is never sent to the phone).</summary>
-    public SteamConfig Steam { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
     public PhoneMicConfig PhoneMic { get; set; } = new();
 
@@ -112,8 +97,6 @@ public sealed class AgentConfig
                 options = StackWidgets.PublicOptions(w),
             }),
         }),
-        // cameras: only how often the Camera widget may ask for a picture; the addresses and names stay on this computer
-        cameras = Cameras.Sources.Select(c => new { c.Id, c.Fps }),
         shortcuts = Shortcuts.Select(s =>
         {
             var pic = shortcutIcon?.Invoke(s);
@@ -123,8 +106,6 @@ public sealed class AgentConfig
         // shows the night screen while the rule is active); what a rule matches on stays here
         rules = Rules.Select(r => new { r.Id, r.Name, r.Enabled, r.When, r.Then }),
         charge = new { Charge.Enabled, Charge.Min, Charge.Max },
-        // OpenCode prompts: how long the Allow always button waits before it can be pressed (it saves a pattern)
-        opencode = new { OpenCode.AlwaysCountdownSec },
         // the bridge switches: the phone's Phone bridge screen follows them (nothing here is a secret). "supported" is what the
         // panel's Phone bridge button waits for: on Windows and Linux there is no bridge, and the screen could only say so.
         bridge = new { Bridge.Clipboard, Bridge.Notifications, Bridge.CopyCodes, supported = bridgeExists ?? BridgeConfig.PlatformHasBridge },
@@ -142,31 +123,6 @@ public sealed class AgentConfig
 
     public bool AllowKill() => Widgets(enabledPagesOnly: true)
         .Any(w => w.Type == "processes" && w.Bool("allowKill") != false);
-
-    /// <summary>True when an enabled page (including enabled Smart Stack children) shows the quota cost overview card.</summary>
-    public bool ShowQuotaOverview() => Widgets(enabledPagesOnly: true)
-        .Any(w => w.Type is "codexbar" or "quotas" && w.Bool("showOverview") == true);
-
-    /// <summary>
-    /// True when an enabled page (including enabled Smart Stack children) shows Grok quotas: a Quotas or CodexBar
-    /// widget, or a Clock with its status line, whose providers include Grok, or a Quota ring set to Grok.
-    /// </summary>
-    public bool ShowGrokQuota() => Widgets(enabledPagesOnly: true)
-        .Any(w => w.Type switch
-        {
-            "codexbar" or "quotas" => WidgetIncludesProvider(w, "grok"),
-            "clock" => w.Bool("status") != false && WidgetIncludesProvider(w, "grok"),
-            "quotaring" => w.Str("provider") == "grok",
-            _ => false,
-        });
-
-    private bool WidgetIncludesProvider(WidgetConfig w, string id)
-    {
-        if (w.Opt("providers") is { ValueKind: JsonValueKind.Array } arr)
-            // case-sensitive, as the panel compares them: "CODEX" shows no Codex card, so it starts no polling either
-            return arr.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.String && e.GetString() == id);
-        return CodexBar.Providers.Any(p => p == id);
-    }
 }
 
 public sealed class WeatherConfig
@@ -226,7 +182,7 @@ public sealed class DisplayConfig
     public string Language { get; set; } = "auto";
     /// <summary>The codes the panel and the settings page are translated into (i18n.js). Casing matters for pt-BR:
     /// it is a distinct entry from pt, not a variant of it, so it must survive a save in this exact form.</summary>
-    internal static readonly string[] Languages = ["auto", "en", "tr", "de", "fr", "es", "it", "pt", "pt-BR", "ro", "nl", "pl", "ru", "el", "vi", "zh", "ja", "ko", "id", "th", "uk", "hi", "cs", "ar", "zh-Hant"];
+    internal static readonly string[] Languages = ["auto", "en"]; // the panel ships in English only
     public bool ShowSeconds { get; set; } = true;
     public string WeekStart { get; set; } = "monday";
     /// <summary>false ("14:05", default), true ("2:05 PM") or "auto" (follow the phone).</summary>
@@ -396,62 +352,6 @@ public sealed class ClaudeCredentialDir
     }
 }
 
-public sealed class CursorConfig
-{
-    /// <summary>Show recent Cursor agent chats on the AI sessions widget (off by default).</summary>
-    public bool Sessions { get; set; }
-    /// <summary>Windows: also read the agent chats Cursor keeps inside the running WSL distros (projects opened over
-    /// Remote - WSL). A stopped distro is never started for it (off by default).</summary>
-    public bool WatchWsl { get; set; }
-    /// <summary>Show the commands and MCP tool calls the Cursor agent is about to run on the phone, with Allow / Deny
-    /// (needs the Cursor hook, see Settings › General). Cursor's hook runs before every command, also the ones it would
-    /// run by itself, and waits for the phone while one is connected, so this stays off until you turn it on.</summary>
-    public bool PhoneApprovals { get; set; }
-}
-
-public sealed class AntigravityConfig
-{
-    /// <summary>Show recent Antigravity chats on the AI sessions widget (off by default).</summary>
-    public bool Sessions { get; set; }
-    /// <summary>Show each Antigravity chat's title from its local annotation file on the phone (off by default).</summary>
-    public bool ShareSessionTitles { get; set; }
-}
-
-/// <summary>WorkBuddy: permission prompts reuse the Claude Code hook protocol (its own settings file),
-/// sessions come from ~/.workbuddy/sessions. Like Claude's, the hook is installed from Settings.</summary>
-public sealed class WorkBuddyConfig
-{
-    /// <summary>Show WorkBuddy permission prompts on the phone (uses the Claude hook protocol).</summary>
-    public bool PhoneApprovals { get; set; }
-    /// <summary>Show WorkBuddy's live sessions on the AI sessions widget (off by default: sharing
-    /// what you chat about is opt-in, like OpenCode's and Cursor's).</summary>
-    public bool Sessions { get; set; }
-    /// <summary>How long the phone may answer before WorkBuddy asks in its own UI.</summary>
-    public int TimeoutSec { get; set; } = 90;
-    /// <summary>Only use the phone when the PC has been idle for a minute.</summary>
-    public bool OnlyWhenAway { get; set; }
-}
-
-public sealed class OpenCodeConfig
-{
-    /// <summary>Show OpenCode permission prompts on the phone. Off until Settings › General turns it on: letting the
-    /// phone approve commands is opt-in, like Claude Code's hook install.</summary>
-    public bool PhoneApprovals { get; set; }
-    /// <summary>Show recent OpenCode sessions on the AI sessions widget (off by default, like Cursor's).</summary>
-    public bool Sessions { get; set; }
-    /// <summary>How long the phone may answer before the prompt is left to OpenCode's own window on the desktop.</summary>
-    public int TimeoutSec { get; set; } = 90;
-    /// <summary>Only use the phone when the PC has been idle for a minute (OpenCode's own prompt is on the screen otherwise).</summary>
-    public bool OnlyWhenAway { get; set; }
-    /// <summary>Seconds the Allow always button waits before it can be pressed (it saves a pattern for the project); 0 arms it at once.</summary>
-    public int AlwaysCountdownSec { get; set; } = 10;
-    /// <summary>Also watch OpenCode inside WSL distros that are already running (see OpenCodeServices); off until turned on.</summary>
-    public bool WatchWsl { get; set; }
-    /// <summary>Show each OpenCode session's title on the phone. OpenCode draws the titles from the conversation,
-    /// so they stay off the phone until you turn this on, like Claude's shareSessionTitles.</summary>
-    public bool ShareSessionTitles { get; set; }
-}
-
 /// <summary>
 /// The phone bridge shares the clipboard's text between this computer and the phone, so its switch stays off until the
 /// owner turns it on. The agent enforces it (the bridge endpoints answer 403 while it is off); the phone reads it from the
@@ -578,7 +478,7 @@ public sealed class RuleConfig
     public string? Arg { get; set; }
 
     public static readonly string[] Triggers = ["session-waiting", "session-busy", "media-playing", "process-running", "app-in-front", "mic-in-use", "camera-in-use", "obs-live", "calendar-event",
-        "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "idle", "time", "push", "quota-above", "review-requested", "ci-failed", "battery-low", "ping-high", "always"];
+        "cpu-above", "cpu-temp-above", "phone-battery-temp-above", "idle", "time", "push", "quota-above", "battery-low", "ping-high", "always"];
     public static readonly string[] Actions = ["goto", "notify", "push", "shortcut", "night"];
 }
 
@@ -646,13 +546,6 @@ public sealed class DiscordConfig
     /// memory only, for as long as the connection to Discord lasts.
     /// </summary>
     public bool Chat { get; set; }
-}
-
-public sealed class SteamConfig
-{
-    public bool Enabled { get; set; }
-    public string? SteamId { get; set; }
-    public string? ApiKey { get; set; }
 }
 
 public sealed class HomeAssistantConfig
@@ -760,14 +653,6 @@ public sealed partial class ConfigStore(string path)
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    /// <summary>Retain a secret redacted from settings GETs when a client sends it back as missing or null.</summary>
-    internal static bool PreserveSteamApiKey(AgentConfig? proposed, string? storedKey)
-    {
-        if (proposed?.Steam is not { ApiKey: null } steam || storedKey is null) return false;
-        steam.ApiKey = storedKey;
-        return true;
-    }
-
     private readonly Lock _lock = new();
     private AgentConfig _config = Normalize(new AgentConfig());
     private DateTime _stamp = DateTime.MinValue;
@@ -872,10 +757,6 @@ public sealed partial class ConfigStore(string path)
         if (cfg.Console.Profiles.Count > AppConsole.MaxProfiles) return $"The app console has more than {AppConsole.MaxProfiles} apps";
         foreach (var p in cfg.Console.Profiles)
             if (AppConsole.Validate(p) is { } consoleError) return consoleError;
-        if (cfg.Cameras.Sources.Count > CameraFeeds.MaxCameras) return $"There are more than {CameraFeeds.MaxCameras} cameras";
-        foreach (var cam in cfg.Cameras.Sources)
-            if (!CameraFeeds.ValidUrl(cam.Url))
-                return $"Camera '{(cam.Name.Length > 0 ? cam.Name : "(no name)")}': the address must start with rtsp:// or rtsps://";
         if (cfg.Weather.Lat is < -90 or > 90 || cfg.Weather.Lon is < -180 or > 180) return "Invalid weather location";
         if (!HhMm().IsMatch(cfg.Night.Start ?? "") || !HhMm().IsMatch(cfg.Night.End ?? "")) return "Night mode times must be in HH:MM format";
 
@@ -907,8 +788,8 @@ public sealed partial class ConfigStore(string path)
         c.Weather.Unit = WeatherUnitJsonConverter.Normalize(c.Weather.Unit);
         c.Weather.Model = WeatherModelJsonConverter.Normalize(c.Weather.Model);
         c.CodexBar ??= new();
-        // The same ids as the checkboxes in settings.html (cb_claude, cb_codex, cb_antigravity, cb_grok).
-        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude" or "codex" or "antigravity" or "grok").Distinct().ToArray();
+        // Claude is the only AI service this build shows
+        c.CodexBar.Providers = (c.CodexBar.Providers ?? []).Where(p => p is "claude").Distinct().ToArray();
         c.CodexBar.PageSize = Math.Clamp(c.CodexBar.PageSize, 0, 6);
         c.CodexBar.RotateInterval = Math.Clamp(c.CodexBar.RotateInterval, 2, 300);
         c.Night ??= new();
@@ -926,10 +807,6 @@ public sealed partial class ConfigStore(string path)
             ? Cap(plexToken, 256) : null;
         c.IgnoredDeviceSerials = (c.IgnoredDeviceSerials ?? []).Select(s => s?.Trim())
             .OfType<string>().Where(s => s.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
-        c.Stocks = (c.Stocks ?? []).Select(StockService.NormalizeCode).OfType<string>()
-            .Distinct(StringComparer.Ordinal).Take(20).ToList();
-        c.WorkBuddy ??= new();
-        c.WorkBuddy.TimeoutSec = Math.Clamp(c.WorkBuddy.TimeoutSec, 10, 3600);
         c.Display ??= new();
         c.Display.Appearance?.Normalize();
         c.Display.Hour12 = Hour12JsonConverter.Normalize(c.Display.Hour12);
@@ -968,12 +845,7 @@ public sealed partial class ConfigStore(string path)
             .Select(d => (d, key: d.Label.Length is > 0 and <= ClaudeCredentialDir.MaxLabel && System.IO.Path.IsPathFullyQualified(d.FullPath()) ? d.TryKey() : null))
             .Where(x => x.key is not null && x.key != defaultClaude)
             .DistinctBy(x => x.key).Select(x => x.d).DistinctBy(d => d.Label, StringComparer.OrdinalIgnoreCase).Take(10).ToArray();
-        c.Cursor ??= new();
-        c.Antigravity ??= new();
-        c.OpenCode ??= new();
         c.Bridge ??= new(); // a hand-edited "bridge": null must not break /api/config or the clipboard poll
-        c.OpenCode.TimeoutSec = Math.Clamp(c.OpenCode.TimeoutSec, 10, 3600);
-        c.OpenCode.AlwaysCountdownSec = Math.Clamp(c.OpenCode.AlwaysCountdownSec, 0, 60);
         if (string.IsNullOrWhiteSpace(c.Updates.Repo)) c.Updates.Repo = "ersinkoc/phonebox";
         c.Lan.Port = Math.Clamp(c.Lan.Port, 1024, 65535);
         if (string.IsNullOrWhiteSpace(c.Lan.Token)) c.Lan.Token = NewToken();
@@ -1070,9 +942,7 @@ public sealed partial class ConfigStore(string path)
         c.Discord ??= new();
         c.Discord.ClientId = string.IsNullOrWhiteSpace(c.Discord.ClientId) ? null : c.Discord.ClientId.Trim();
         c.Discord.ClientSecret = string.IsNullOrWhiteSpace(c.Discord.ClientSecret) ? null : c.Discord.ClientSecret.Trim();
-        c.Steam ??= new();
-        c.Steam.SteamId = string.IsNullOrWhiteSpace(c.Steam.SteamId) ? null : c.Steam.SteamId.Trim();
-        c.Steam.ApiKey = string.IsNullOrWhiteSpace(c.Steam.ApiKey) ? null : c.Steam.ApiKey.Trim();
+
         if (string.IsNullOrWhiteSpace(c.Obs.Url)) c.Obs.Url = "ws://127.0.0.1:4455";
         c.HomeAssistant ??= new();
         c.HomeAssistant.Url = string.IsNullOrWhiteSpace(c.HomeAssistant.Url) ? null : c.HomeAssistant.Url.Trim().TrimEnd('/');
@@ -1115,23 +985,6 @@ public sealed partial class ConfigStore(string path)
             var cat = f.Category?.Trim() ?? "";
             f.Category = cat.Length > 40 ? cat[..40] : cat;
         }
-        c.Cameras ??= new();
-        c.Cameras.Ffmpeg = (c.Cameras.Ffmpeg ?? "").Trim() is { Length: > 1024 } longFfmpeg ? longFfmpeg[..1024] : (c.Cameras.Ffmpeg ?? "").Trim();
-        // a row left empty in the editor is dropped; ids are random and kept, so widgets keep pointing at the same camera
-        c.Cameras.Sources = (c.Cameras.Sources ?? []).Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Url)).Take(100).ToList();
-        var cameraIds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var cam in c.Cameras.Sources)
-        {
-            var n = cam.Name?.Trim() ?? "";
-            cam.Name = n.Length > 60 ? n[..60] : n;
-            cam.Url = cam.Url.Trim() is { Length: > 2048 } longUrl ? longUrl[..2048] : cam.Url.Trim();
-            cam.Transport = string.Equals(cam.Transport?.Trim(), "udp", StringComparison.OrdinalIgnoreCase) ? "udp" : "tcp";
-            cam.Fps = cam.Fps is >= 1 and <= CameraFeeds.MaxFps ? cam.Fps : CameraFeeds.DefaultFps;
-            var id = (cam.Id ?? "").Trim().ToLowerInvariant();
-            if (!CameraId().IsMatch(id) || !cameraIds.Add(id)) { id = Guid.NewGuid().ToString("N")[..12]; cameraIds.Add(id); }
-            cam.Id = id;
-        }
-
         c.Charge ??= new();
         c.Charge.Min = Math.Clamp(c.Charge.Min, 5, 95);
         c.Charge.Max = Math.Clamp(c.Charge.Max, c.Charge.Min + 5, 100);
@@ -1279,11 +1132,10 @@ public sealed partial class ConfigStore(string path)
                 }
                 break;
             case "ai":
-                Find("quotas")?.Set("providers", new[] { "claude", "codex" }.Where(x => On(x)).ToArray());
+                Find("quotas")?.Set("providers", new[] { "claude" });
                 break;
             case "work":
-                if (!On("sessions")) { ws.RemoveAll(w => w.Type == "sessions"); if (Find("github") is { } g) { g.X = 0; g.W = 12; } }
-                else if (!On("github")) { ws.RemoveAll(w => w.Type == "github"); if (Find("sessions") is { } s) s.W = 12; }
+                if (Find("sessions") is { } s) s.W = 12;
                 break;
             case "procs":
                 Find("processes")?.Set("allowKill", On("allowKill"));
@@ -1330,19 +1182,14 @@ public sealed partial class ConfigStore(string path)
 
     [GeneratedRegex(@"^([01]\d|2[0-3]):[0-5]\d$")]
     private static partial Regex HhMm();
-
-    [GeneratedRegex("^[a-z0-9]{6,32}$")]
-    private static partial Regex CameraId();
 }
 
 public sealed class CodexBarConfig
 {
-    public string[] Providers { get; set; } = ["claude", "codex", "antigravity", "grok"];
+    public string[] Providers { get; set; } = ["claude"];
     public bool Rotate { get; set; } = true;
     public int PageSize { get; set; } = 2;
     public int RotateInterval { get; set; } = 8;
-    /// <summary>Opt-in: poll live Codex quotas through the local Codex CLI app-server (off by default).</summary>
-    public bool CodexLiveQuota { get; set; }
 }
 
 /// <summary>

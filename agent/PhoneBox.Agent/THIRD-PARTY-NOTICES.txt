@@ -41,3 +41,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+Archivo (the panel and settings typeface, android/app/src/main/assets/www/fonts/Archivo.ttf)
+Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+Licensed under the SIL Open Font License, Version 1.1; the full text is in
+android/app/src/main/assets/www/fonts/OFL.txt and at https://openfontlicense.org

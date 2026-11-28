@@ -19,68 +19,6 @@ test('fixture initialization preserves its layout when default bootstrap complet
   await expect(page.locator('.w-note')).toHaveText('owned-layout');
 });
 
-for (const viewport of [{ width: 780, height: 360 }, { width: 360, height: 780 }]) {
-  test(`stack renders children, changes cards and follows live data at ${viewport.width}px`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    const errors = []; page.on('pageerror', e => errors.push(String(e)));
-    await layout(page, [widget('stack', { widgets: [{ type: 'clock' }, { type: 'stat', options: { metric: 'cpu' } }, { type: 'weather', enabled: false }] })]);
-    await expect(page.locator('.stack-dot')).toHaveCount(2);
-    await expect(page.locator('.stack-item.active .w-clock')).toHaveCount(1);
-    await page.getByRole('button', { name: 'stat', exact: true }).click();
-    await expect(page.locator('.stack-item.active .w-stat')).toHaveCount(1);
-    await expect(page.locator('.stack-item.active .t-label')).toHaveText('CPU');
-    await expect(page.locator('.stack-item.active .t-val')).not.toContainText('—');
-    await page.locator('.stack-item.active').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
-    await page.screenshot({ path: `test-results/stack-${viewport.width}.png` });
-    expect(errors).toEqual([]);
-  });
-}
-
-test('a stack with rotation interval 0 changes only when swiped (#171)', async ({ page }) => {
-  await page.clock.install();
-  await layout(page, [widget('stack', { interval: 0, widgets: [{ type: 'clock' }, { type: 'weather' }] })]);
-  await expect(page.locator('.stack-item.active .w-clock')).toHaveCount(1);
-  await page.clock.runFor(5 * 60_000);
-  await expect(page.locator('.stack-item.active .w-clock')).toHaveCount(1);
-  await page.getByRole('button', { name: 'weather', exact: true }).click();
-  await expect(page.locator('.stack-item.active .w-weather')).toHaveCount(1);
-});
-
-test('stack rotates with the panel clock and an empty stack stays empty', async ({ page }) => {
-  await page.clock.install();
-  await layout(page, [widget('stack', { interval: 3, widgets: [{ type: 'clock' }, { type: 'weather' }] })]);
-  await page.clock.fastForward(4000);
-  await expect(page.locator('.stack-item.active .w-weather')).toHaveCount(1);
-  await layout(page, [widget('stack', { widgets: [] })]);
-  await expect(page.locator('.w-stack')).toContainText('no active widgets');
-  await expect(page.locator('.stack-item')).toHaveCount(0);
-});
-
-test('a timer in a stack rings when another page is active', async ({ page }) => {
-  await page.clock.install();
-  await page.addInitScript(() => {
-    localStorage.setItem('pb-demo-config', JSON.stringify({
-      night: { enabled: false }, rules: [], shortcuts: [], display: { idleReturnSec: 0 },
-      pages: [
-        { id: 'timer', title: 'Timer', widgets: [{ id: 'stack', type: 'stack', x: 0, y: 0, w: 12, h: 6, options: { widgets: [{ type: 'timer', options: { presets: '1' } }] } }] },
-        { id: 'next', title: 'Next', widgets: [{ id: 'n', type: 'note', x: 0, y: 0, w: 12, h: 6, options: { text: 'Next' } }] },
-        { id: 'away', title: 'Away', widgets: [{ id: 'a', type: 'note', x: 0, y: 0, w: 12, h: 6, options: { text: 'Away' } }] },
-      ],
-    }));
-  });
-  await page.goto('/panel/');
-  await expect(page.locator('#dots i')).toHaveCount(3);
-  await page.locator('.w-stack .w-timer').getByRole('button', { name: '1m' }).click();
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');
-  await expect(page.locator('#dots i').nth(2)).toHaveClass('on');
-  const later = await page.evaluate(() => Date.now() + 62_000);
-  await page.clock.setSystemTime(later);
-  await expect(page.locator('#dots i').nth(2)).toHaveClass('on');
-  await page.evaluate(async () => (await import('/panel/main.js')).emit('tick'));
-  await expect(page.locator('#toast')).toContainText('Time is up', { timeout: 1200 });
-});
-
 test('clock status line can hide quota providers', async ({ page }) => {
   await layout(page, [widget('clock', { providers: ['claude'] })]);
   const status = page.locator('.w-clock .status');
@@ -117,98 +55,6 @@ test('session sheet shows counters and keeps prompt content out of the panel', a
   await expect(dialog).toContainText('read');
   await page.getByRole('button', { name: 'Close session details' }).click();
   await expect(dialog).toHaveCount(0);
-});
-
-test('uncontrollable volume shows the reading with disabled controls', async ({ page }) => {
-  await layout(page, [widget('volume')]);
-  await page.evaluate(async () => {
-    // every later state poll reports the same, so the check does not race the next poll
-    const real = window.fetch;
-    window.fetch = async (...args) => {
-      const r = await real(...args);
-      if (!String(args[0]).includes('/api/state')) return r;
-      const state = await r.json(); state.audio = { volume: 42, muted: false, canControl: false };
-      return new Response(JSON.stringify(state), { headers: { 'Content-Type': 'application/json' } });
-    };
-    const { D, emit } = await import('/panel/main.js');
-    D.state.audio = { volume: 42, muted: false, canControl: false };
-    emit('state');
-  });
-  await expect(page.locator('.w-volume')).toContainText('42%');
-  for (const button of await page.locator('.w-volume button').all()) await expect(button).toBeDisabled();
-});
-
-test('stack editor changes child options, enabled state and ordering', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 860 });
-  await layout(page, [widget('stack', { widgets: [{ type: 'clock' }, { type: 'weather' }] })]);
-  await page.goto('/settings/');
-  await page.locator('#canvas [title="Smart Stack"]').click();
-  await expect(page.locator('.stack-row')).toHaveCount(2);
-  await page.locator('.stack-row').first().getByTitle('Move down').click();
-  await expect(page.locator('.stack-row-name').first()).toContainText('Weather');
-  await page.locator('.stack-row').first().locator('input[type=checkbox]').uncheck();
-  await expect(page.locator('.stack-row').first()).toHaveClass(/off/);
-  await page.locator('.stack-row-name').last().click();
-  await expect(page.locator('.stack-sub-config')).toBeVisible();
-  await expect(page.locator('#stackQuickAdd option[value=command]')).toHaveCount(0);
-});
-
-test('two counters in a stack keep separate values after reload', async ({ page }) => {
-  await layout(page, [widget('stack', { widgets: [{ type: 'counter' }, { type: 'counter' }] })]);
-  await page.locator('.stack-item.active').getByRole('button', { name: '+', exact: true }).click();
-  await page.locator('.stack-dot').nth(1).click();
-  await page.locator('.stack-item.active').getByRole('button', { name: '+', exact: true }).click({ clickCount: 2 });
-  await page.reload();
-  await expect(page.locator('.stack-item.active .ct-n')).toHaveText('1');
-  await page.locator('.stack-dot').nth(1).click();
-  await expect(page.locator('.stack-item.active .ct-n')).toHaveText('2');
-});
-
-test('stack pause button, dots hold, heldDots reset, and vertical swipe over quotas child', async ({ page }) => {
-  await layout(page, [widget('stack', { interval: 3, widgets: [{ type: 'quotas' }, { type: 'clock' }] })]);
-  const pauseBtn = page.getByRole('button', { name: 'Pause stack rotation' });
-  await expect(pauseBtn).toHaveAttribute('aria-pressed', 'false');
-  await expect(pauseBtn.locator('.i-pause')).toBeVisible();
-  await expect(pauseBtn.locator('.i-play')).toBeHidden();
-
-  // Tapping the pause button keeps a constant aria-label and switches to .i-play with aria-pressed="true".
-  await pauseBtn.click();
-  await expect(pauseBtn).toHaveAttribute('aria-pressed', 'true');
-  await expect(pauseBtn).toHaveClass(/\bon\b/);
-  await expect(pauseBtn.locator('.i-play')).toBeVisible();
-  await expect(pauseBtn.locator('.i-pause')).toBeHidden();
-  await pauseBtn.click();
-  await expect(pauseBtn).toHaveAttribute('aria-pressed', 'false');
-
-  // Holding on the card surface does NOT pause rotation; holding on .stack-dots DOES.
-  await page.locator('.stack-item.active .q-grid').dispatchEvent('pointerdown', { button: 0, pointerType: 'mouse', clientX: 50, clientY: 50 });
-  await page.waitForTimeout(550);
-  await page.locator('.stack-item.active .q-grid').dispatchEvent('pointerup', { button: 0, pointerType: 'mouse', clientX: 50, clientY: 50 });
-  await expect(pauseBtn).toHaveAttribute('aria-pressed', 'false');
-
-  await page.locator('.stack-dot').first().dispatchEvent('pointerdown', { button: 0, pointerType: 'mouse', clientX: 10, clientY: 10 });
-  await page.waitForTimeout(550);
-  await page.locator('.stack-dot').first().dispatchEvent('pointerleave', { button: 0, pointerType: 'mouse', clientX: 10, clientY: 10 });
-  await expect(pauseBtn).toHaveAttribute('aria-pressed', 'true');
-
-  // When a hold ends without a click event, the next tap on .stack-pause still works (heldDots resets on pointerdown).
-  await pauseBtn.click();
-  await expect(pauseBtn).toHaveAttribute('aria-pressed', 'false');
-
-  // Vertical swipe inside a .q-grid quotas child switches stack cards.
-  await expect(page.locator('.stack-item.active .w-quotas')).toHaveCount(1);
-  await page.locator('.stack-item.active .q-grid').evaluate((el) => {
-    const mk = (type, x, y) => {
-      const e = new Event(type, { bubbles: true, cancelable: true });
-      const touch = { clientX: x, clientY: y };
-      e.touches = type === 'touchstart' ? [touch] : [];
-      e.changedTouches = [touch];
-      return e;
-    };
-    el.dispatchEvent(mk('touchstart', 100, 200));
-    el.dispatchEvent(mk('touchend', 100, 100));
-  });
-  await expect(page.locator('.stack-item.active .w-clock')).toHaveCount(1);
 });
 
 for (const [timezoneId, zones, subtitles] of [
@@ -544,14 +390,6 @@ test('the weather is fetched only while a widget needs it', async ({ page }) => 
   await settle();
   expect(asked).toEqual([]);
 
-  await layout(page, [{ id: 's', type: 'stack', x: 0, y: 0, w: 12, h: 6, options: { widgets: [{ type: 'clock', options: { weather: false } }, { type: 'note' }] } }]);
-  asked.length = 0;
-  await page.evaluate(() => localStorage.removeItem('wx')); // a fresh fetch would be due
-  await page.reload();
-  await expect(page.locator('.w').first()).toBeVisible();
-  await settle();
-  expect(asked).toEqual([]);
-
   await layout(page, [widget('weather')]);
   await expect.poll(() => asked.length).toBeGreaterThan(0);
 });
@@ -607,16 +445,6 @@ test('the Computers widget lists paired computers and switches between them', as
   await page.screenshot({ path: 'test-results/pcswitch-usb.png' });
   expect(errors).toEqual([]);
   await ctx.close();
-});
-
-test('docker widget clears loading state when filtered or stopped containers yield an empty list', async ({ page }) => {
-  await layout(page, [widget('docker', { title: 'Podman', filter: 'redis', stopped: false })]);
-  await expect(page.locator('.w-docker .w-title')).toContainText('Podman 0/1');
-  await expect(page.locator('.w-docker .empty')).toHaveText('No running containers (1 stopped)');
-
-  await layout(page, [widget('docker', { title: 'Podman', filter: 'missing', stopped: false })]);
-  await expect(page.locator('.w-docker .w-title')).toContainText('Podman 0/0');
-  await expect(page.locator('.w-docker .empty')).toHaveText('No containers match "missing"');
 });
 
 test('the charge guard serves the battery the phone reports', async ({ page }) => {
@@ -691,22 +519,6 @@ test('news feeds scroll, mark opened articles and wrap headlines', async ({ page
   await expect(page.locator('.w-feeds .fd-i').last()).toHaveClass(/\bread\b/);
 
   // in a Smart Stack, a vertical swipe over a list that scrolls scrolls it rather than changing the card
-  await layout(page, [{ ...widget('stack', { widgets: [{ type: 'feeds', options: { title: 'News' } }, { type: 'clock' }] }), h: 2 }]);
-  await expect(page.locator('.stack-item.active .w-feeds .fd-i')).toHaveCount(6);
-  await page.locator('.stack-item.active .fd-list').evaluate((el) => {
-    const mk = (type, x, y) => {
-      const e = new Event(type, { bubbles: true, cancelable: true });
-      const touch = { clientX: x, clientY: y };
-      e.touches = type === 'touchstart' ? [touch] : [];
-      e.changedTouches = [touch];
-      return e;
-    };
-    el.firstElementChild.dispatchEvent(mk('touchstart', 100, 200));
-    el.firstElementChild.dispatchEvent(mk('touchend', 100, 100));
-  });
-  await expect(page.locator('.stack-item.active .w-feeds')).toHaveCount(1);
-
-  // headlines over two lines
   await layout(page, [widget('feeds', { title: 'News', lines: '2' })]);
   const title = page.locator('.w-feeds .fd-t').first();
   await expect(page.locator('.w-feeds .fd-list.wrap')).toHaveCount(1);
@@ -751,20 +563,6 @@ test('photo frame shows the folder photos one after another', async ({ page }) =
   await expect(page.locator('.w-photos .pf-note')).toBeHidden();
 });
 
-test('a photo frame on a hidden Smart Stack card fetches nothing', async ({ page }) => {
-  await page.clock.install();
-  await layout(page, [widget('stack', { interval: 120, widgets: [{ type: 'clock' }, { type: 'photos', options: { interval: 5 } }] })]);
-  await page.evaluate(() => {
-    window.__photoFetches = 0;
-    const demo = window.fetch;
-    window.fetch = (url, init) => { if (String(url).includes('/photos')) window.__photoFetches++; return demo(url, init); };
-  });
-  await page.clock.fastForward(30_000);
-  expect(await page.evaluate(() => window.__photoFetches)).toBe(0);
-  await page.getByRole('button', { name: 'photos', exact: true }).click();
-  await expect(page.locator('.stack-item.active .w-photos .pf-img.on')).toHaveCount(1);
-});
-
 // #258: the Trackpad widget used the native bridge without importing it, so with mouse control on it threw while
 // building in the phone app; the catalogue test builds it with control off and never got that far.
 test('the Trackpad widget sends a tap through the phone bridge when mouse control is on', async ({ browser, baseURL }) => {
@@ -775,7 +573,8 @@ test('the Trackpad widget sends a tap through the phone bridge when mouse contro
     window.Android = {
       battery: () => '{}', version: () => 'test', haptic() {}, buzz() {}, setBrightness() {}, setVolumeKeys() {}, is24Hour: () => true,
       transport: () => 'usb', pcs: () => '[]',
-      trackpad: (key, type) => { if (key === 'pb-key-test') window.__tp.push(type); },
+      // the steps a swipe sends while its fingers slide on (delta > 0) are tested on their own
+      trackpad: (key, type, dx, dy, delta) => { if (key === 'pb-key-test' && !(/^swipe/.test(type) && delta)) window.__tp.push(type); },
     };
   });
   const page = await ctx.newPage();
@@ -800,7 +599,8 @@ test('the Trackpad widget sends multi-finger gestures: swipes, spread and pinch'
     window.Android = {
       battery: () => '{}', version: () => 'test', haptic() {}, buzz() {}, setBrightness() {}, setVolumeKeys() {}, is24Hour: () => true,
       transport: () => 'usb', pcs: () => '[]',
-      trackpad: (key, type) => { if (key === 'pb-key-test') window.__tp.push(type); },
+      // the steps a swipe sends while its fingers slide on (delta > 0) are tested on their own
+      trackpad: (key, type, dx, dy, delta) => { if (key === 'pb-key-test' && !(/^swipe/.test(type) && delta)) window.__tp.push(type); },
     };
   });
   const page = await ctx.newPage();
@@ -852,7 +652,8 @@ test('a gesture is judged on all the fingers together, and the fingers left down
     window.Android = {
       battery: () => '{}', version: () => 'test', haptic() {}, buzz() {}, setBrightness() {}, setVolumeKeys() {}, is24Hour: () => true,
       transport: () => 'usb', pcs: () => '[]',
-      trackpad: (key, type) => { if (key === 'pb-key-test') window.__tp.push(type); },
+      // the steps a swipe sends while its fingers slide on (delta > 0) are tested on their own
+      trackpad: (key, type, dx, dy, delta) => { if (key === 'pb-key-test' && !(/^swipe/.test(type) && delta)) window.__tp.push(type); },
     };
   });
   const page = await ctx.newPage();
@@ -975,16 +776,72 @@ test('a gesture is judged on all the fingers together, and the fingers left down
   await ctx.close();
 });
 
+// Windows: three or four fingers tap, a swipe's fingers sliding on send steps (the agent changes the volume with them where the
+// PC's touchpad does), and two fingers pinch to zoom.
+test('the Trackpad widget works like a Windows touchpad: taps, sliding steps, pinch zoom', async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 780, height: 360 } });
+  await ctx.addInitScript(() => {
+    window.__phoneboxKey = 'pb-key-test';
+    window.__demoOs = 'windows';
+    window.__tp = [];
+    window.Android = {
+      battery: () => '{}', version: () => 'test', haptic() {}, buzz() {}, setBrightness() {}, setVolumeKeys() {}, is24Hour: () => true,
+      transport: () => 'usb', pcs: () => '[]',
+      trackpad: (key, type, dx, dy, delta) => {
+        if (key === 'pb-key-test') window.__tp.push(delta && type !== 'move' && type !== 'scroll' ? `${type}:${delta}` : type);
+      },
+    };
+  });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await layout(page, [widget('trackpad', { control: true, scrollBar: 'none' })]);
+  const play = (steps) => page.evaluate(async (steps) => {
+    const pad = document.querySelector('.deck-trackpad');
+    for (const [type, id, x, y] of steps) {
+      if (type === 'wait') { await new Promise((r) => setTimeout(r, id)); continue; }
+      pad.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true }));
+    }
+  }, steps);
+  const fingers = (type, n, y, from = 200) => Array.from({ length: n }, (_, i) => [type, 10 + i, from + i * 60, y]);
+  const sent = () => page.evaluate(() => window.__tp.splice(0));
+
+  await play([...fingers('pointerdown', 3, 150), ['wait', 30], ...fingers('pointerup', 3, 150)]);
+  expect(await sent()).toEqual(['tap3']);
+  await play([...fingers('pointerdown', 4, 150), ['wait', 30], ...fingers('pointerup', 4, 150)]);
+  expect(await sent()).toEqual(['tap4']);
+
+  // four fingers up, sliding on up, then back down: the swipe, a step for every 30 px more, the other way when they turn
+  await play([
+    ...fingers('pointerdown', 4, 250), ...fingers('pointermove', 4, 180), ['wait', 40],
+    ...fingers('pointermove', 4, 145), ['wait', 20], ...fingers('pointermove', 4, 110), ['wait', 20],
+    ...fingers('pointermove', 4, 150), ['wait', 20], ...fingers('pointerup', 4, 150),
+  ]);
+  expect(await sent()).toEqual(['swipe4up', 'swipe4up:1', 'swipe4up:2', 'swipe4down:3']);
+
+  // two fingers spreading, then pinching: Ctrl + the wheel, a notch (120) for every 40 px, and no scroll or right click
+  await play([
+    ['pointerdown', 20, 300, 150], ['pointerdown', 21, 360, 150],
+    ['pointermove', 20, 260, 150], ['pointermove', 21, 400, 150], ['pointermove', 20, 220, 150], ['pointermove', 21, 440, 150],
+    ['pointermove', 20, 300, 150], ['pointermove', 21, 360, 150], ['wait', 30],
+    ['pointerup', 20, 300, 150], ['pointerup', 21, 360, 150], ['wait', 30],
+  ]);
+  expect(await sent()).toEqual(['zoom:120', 'zoom:120', 'zoom:120', 'zoom:-240', 'zoom:-240']);
+
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
+
 // "Haptic feedback" sets how strong the vibrations are, "Tick while scrolling" turns the scroll ticks on (off by default). The
-// gestures vibrate only for a Mac, and everything goes through the panel's buzz(): night mode and the display's vibration
-// switch silence it.
+// gestures vibrate for a Mac or Windows (which follow their touchpad settings), and everything goes through the panel's buzz():
+// night mode and the display's vibration switch silence it.
 for (const { options, os = 'macos', extra, click, gesture, scroll } of [
   { options: {}, click: '0,14', gesture: '0,20,45,20', scroll: null },
   { options: { scrollHaptics: true }, click: '0,14', gesture: '0,20,45,20', scroll: '0,8' },
   { options: { haptics: 'strong', scrollHaptics: true }, click: '0,25', gesture: '0,36,45,36', scroll: '0,14' },
   { options: { haptics: 'light', scrollHaptics: true }, click: '0,8', gesture: '0,12,45,12', scroll: '0,5' },
   { options: { haptics: 'off', scrollHaptics: true }, click: null, gesture: null, scroll: null },
-  { options: { scrollHaptics: true }, os: 'windows', click: '0,14', gesture: null, scroll: '0,8' },
+  { options: { scrollHaptics: true }, os: 'windows', click: '0,14', gesture: '0,20,45,20', scroll: '0,8' },
   { options: { scrollHaptics: true }, os: 'linux', click: '0,14', gesture: null, scroll: '0,8' },
   { options: { scrollHaptics: true }, extra: { display: { vibrate: false } }, click: null, gesture: null, scroll: null },
 ]) {

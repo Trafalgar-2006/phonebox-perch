@@ -106,8 +106,11 @@ test('all catalog widgets and Smart Stack children accept the common flat style'
     return catalog.length;
   });
   await page.reload();await expect(page.locator('#dots i')).toHaveCount(count);
+  // Perch: a container whose children are cards (AI quotas, shortcut keys) has no field and no inset, so its inner
+  // cards line up with every other card edge; every other widget takes the padding
   const bad=await page.locator('.w').evaluateAll(nodes=>nodes.filter(node=>{
-    const c=getComputedStyle(node);return c.borderTopLeftRadius!=='0px'||c.paddingLeft!=='8px'||c.boxShadow!=='none';
+    const c=getComputedStyle(node);const pad=node.matches('.w-quotas,.w-shortcuts')?'0px':'8px';
+    return c.borderTopLeftRadius!=='0px'||c.paddingLeft!==pad||c.boxShadow!=='none';
   }).map(node=>node.className));
   expect(bad).toEqual([]);
 });
@@ -167,23 +170,6 @@ test('global font and font scale affect widgets proportionally without compoundi
   expect(scaledAudioTitle).toBeCloseTo(baseAudioTitle*1.5,0);
   expect(await css(page.locator('.w-note'),'fontFamily')).toMatch(/Mono|monospace/i);
   expect(await css(page.locator('#offline'),'fontSize')).toBe('11.5px');
-});
-
-test('page, widget and Smart Stack font and scale overrides compose correctly',async({page})=>{
-  await show(page,{display:{idleReturnSec:0,appearance:{font:'mono',fontScale:140}},pages:[{id:'p',title:'P',
-    appearance:{font:'serif',fontScale:125},widgets:[
-      {id:'a',type:'note',x:0,y:0,w:4,h:6,appearance:{font:'default',fontScale:100},options:{text:'Default'}},
-      {id:'b',type:'note',x:4,y:0,w:4,h:6,options:{text:'Page serif'}},
-      {id:'c',type:'stack',x:8,y:0,w:4,h:6,appearance:{font:'rounded',fontScale:150},options:{widgets:[{id:'sn',type:'note',options:{text:'Stack child'}}]}}
-    ]}]});
-  await expect.poll(()=>page.locator('.w-note').count()).toBe(3);
-  const notes=page.locator('.w-note');
-  const baseNote=parseFloat(await css(notes.nth(0).locator('.note-t'),'fontSize'));
-  expect(await css(notes.nth(0),'fontFamily')).toMatch(/Roboto|sans-serif/i);
-  expect(await css(notes.nth(1),'fontFamily')).toMatch(/Georgia|serif/i);
-  expect(parseFloat(await css(notes.nth(1).locator('.note-t'),'fontSize'))).toBeCloseTo(baseNote*1.25,1);
-  expect(await css(notes.nth(2),'fontFamily')).toMatch(/Rounded|Nunito|sans-serif/i);
-  expect(parseFloat(await css(notes.nth(2).locator('.note-t'),'fontSize'))).toBeCloseTo(baseNote*1.5,1);
 });
 
 test('desktop settings font and font size controls preview and persist',async({page})=>{

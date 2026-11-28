@@ -33,7 +33,7 @@ public sealed class MacroConditionTests : IDisposable
 
     private string? Macro(params string[] steps) => Macro(new AgentConfig(), steps);
     private string? Macro(AgentConfig cfg, params string[] steps) =>
-        Shortcuts.Execute(new Shortcut { Id = "m", Label = "m", Cmd = "builtin:macro", Steps = [.. steps] }, NullLogger.Instance, cfg, push: _push, audio: new AudioControl(() => null));
+        Shortcuts.Execute(new Shortcut { Id = "m", Label = "m", Cmd = "builtin:macro", Steps = [.. steps] }, NullLogger.Instance, cfg, push: _push, audio: new AudioControl());
 
     [Fact]
     public void WhenTheConditionHoldsTheThenStepsRunAndTheElseStepsDoNot()

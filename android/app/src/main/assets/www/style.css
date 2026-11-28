@@ -364,7 +364,7 @@ body.night #navCard, body.night #navChip { display: none; }
 .status .smini { color: #fca5a5; font-weight: 600; }
 .status .upd { color: #93c5fd; font-weight: 600; }
 .dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--dim); transition: background .3s; }
-.dot.on { background: var(--ok); box-shadow: 0 0 8px rgba(34, 197, 94, .7); }
+.dot.on { background: var(--ok); }
 .dot.off { background: var(--err); }
 .clock {
   font-weight: 200;
@@ -608,10 +608,10 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .sess { display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 10px; background: rgba(255, 255, 255, .035); border: 1px solid transparent; min-width: 0; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .sess:focus-visible { outline: 2px solid var(--accent); }
 .sess .st { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; background: var(--dim); }
-.sess.busy .st { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
-.sess.shell .st { background: #60a5fa; box-shadow: 0 0 6px #60a5fa; }
+.sess.busy .st { background: #f59e0b; }
+.sess.shell .st { background: #60a5fa; }
 .sess.waiting { border-color: rgba(239, 68, 68, .45); background: rgba(239, 68, 68, .1); }
-.sess.waiting .st { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
+.sess.waiting .st { background: #ef4444; }
 .sess.idle { opacity: .62; }
 /* The pulses are not CSS animations: a running animation makes the browser draw a frame on every display refresh (120 a
    second on a 120 Hz phone) for as long as it is on screen. main.js flips beat-2 .. beat-4 on <html> instead, from its 250 ms tick
@@ -784,7 +784,7 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .key.k-cover::before, .key.k-cover::after { z-index: 1; }
 /* a dark ring keeps the toggle dot visible on a light picture */
 .key.k-cover.toggle::before { box-shadow: 0 0 0 2px rgba(0, 0, 0, .55); }
-.key.k-cover.toggle.on::before { box-shadow: 0 0 0 2px rgba(0, 0, 0, .55), 0 0 9px #4ade80; }
+.key.k-cover.toggle.on::before { box-shadow: 0 0 0 2px rgba(0, 0, 0, .55); }
 /* Big button without its label: the icon is centred alone, and a filled key needs no shade for the text. */
 .key.k-nolabel .k-label, .key.k-nolabel .k-shade { display: none; }
 .key::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px transparent; transition: box-shadow .2s; }
@@ -792,7 +792,7 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .key.err::after { box-shadow: inset 0 0 0 2px var(--err); }
 .key.busy { opacity: .6; }
 .key.toggle::before { content: ""; position: absolute; top: 9px; right: 9px; width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, .16); transition: background .2s, box-shadow .2s; }
-.key.toggle.on::before { background: #4ade80; box-shadow: 0 0 9px #4ade80; }
+.key.toggle.on::before { background: #4ade80; }
 .key.toggle.on { filter: brightness(1.18) saturate(1.2); }
 
 /* ---------- world clocks ---------- */
@@ -988,7 +988,7 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .w-breathe { cursor: pointer; }
 .br-stage { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; }
 .br-ball { width: min(84cqh, 84cqw); aspect-ratio: 1; border-radius: 50%; grid-area: 1 / 1;
-  background: radial-gradient(circle at 40% 35%, rgba(var(--ambient), .55), rgba(var(--ambient), .12) 70%); box-shadow: 0 0 40px rgba(var(--ambient), .25); }
+  background: radial-gradient(circle at 40% 35%, rgba(var(--ambient), .55), rgba(var(--ambient), .12) 70%); }
 .br-txt { grid-area: 1 / 1; text-align: center; z-index: 1; }
 .br-w { font-size: clamp(13px, 9cqh, 26px); font-weight: 600; }
 .br-c { font-size: clamp(18px, 16cqh, 52px); font-weight: 300; }
@@ -1043,8 +1043,8 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .obs-pill.on b, .obs-pill.on .obs-time { color: #fff; }
 .obs-pill.live.on { background: rgba(239, 68, 68, .2); border-color: rgba(239, 68, 68, .5); }
 .obs-pill.rec.on { background: rgba(244, 63, 94, .16); border-color: rgba(244, 63, 94, .45); }
-.obs-pill.on .obs-led { background: #ef4444; box-shadow: 0 0 14px rgba(239, 68, 68, .45); }
-html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); }
+.obs-pill.on .obs-led { background: #ef4444; }
+html.beat-4 .obs-pill.on .obs-led { opacity: .6; }
 .obs-pill.can:active, .obs-sc:active { transform: scale(.97); }
 .obs-pill.busy, .obs-sc.busy { opacity: .55; }
 .obs-scene { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--muted); }
@@ -1388,7 +1388,7 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .st-portrait { width: 34px; height: 34px; border-radius: 50%; position: relative; display: grid; place-items: center; overflow: visible; background: rgba(255,255,255,.08); }
 .st-avatar, .st-avatar-fallback { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: rgba(255,255,255,.08); color: #c7d5e0; font-size: 14px; font-weight: 700; }
 .st-dot { position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border: 2px solid var(--bg); box-sizing: border-box; border-radius: 50%; background: #4b5563; }
-.st-row.state-1 .st-dot, .st-event .st-dot.state-1 { background: #22c55e; box-shadow: 0 0 6px rgba(34, 197, 94, .5); }
+.st-row.state-1 .st-dot, .st-event .st-dot.state-1 { background: #22c55e; }
 .st-row.state-2 .st-dot, .st-event .st-dot.state-2 { background: #ef4444; }
 .st-row.state-3 .st-dot, .st-row.state-4 .st-dot, .st-event .st-dot.state-3, .st-event .st-dot.state-4 { background: #f59e0b; }
 .st-row.state-5 .st-dot, .st-row.state-6 .st-dot, .st-event .st-dot.state-5, .st-event .st-dot.state-6 { background: #60a5fa; }
@@ -1441,7 +1441,7 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
 .dk-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 8px; font-size: 14px; }
 .dk-row:active, .dk-row.open { background: rgba(255, 255, 255, .06); }
 .dk-dot { width: 8px; height: 8px; border-radius: 50%; background: #4b5563; }
-.dk-row.ok .dk-dot { background: #22c55e; box-shadow: 0 0 6px rgba(34, 197, 94, .6); }
+.dk-row.ok .dk-dot { background: #22c55e; }
 .dk-row.warn .dk-dot { background: #f59e0b; }
 .dk-row.bad .dk-dot { background: #ef4444; }
 .dk-row.off { color: var(--muted); }
@@ -1475,8 +1475,8 @@ html.beat-4 .obs-pill.on .obs-led { box-shadow: 0 0 34px rgba(239, 68, 68, .9); 
   font-weight: 800; letter-spacing: .14em; font-size: min(26cqh, 13cqw); line-height: 1; color: #3f4651;
   border: max(2px, 1.6cqh) solid currentColor; border-radius: 12px; padding: .2em .55em .2em .69em; transition: color .3s, background .3s; /* no box-shadow here: the glow is stepped by the beat, and a transition would run a frame per refresh */
 }
-.w-onair.on .oa-sign { color: #fff; background: #dc2626; border-color: #fca5a5; box-shadow: 0 0 14px rgba(239, 68, 68, .45); }
-html.beat-4 .w-onair.on .oa-sign { box-shadow: 0 0 34px rgba(239, 68, 68, .9); }
+.w-onair.on .oa-sign { color: #fff; background: #dc2626; border-color: #fca5a5; }
+html.beat-4 .w-onair.on .oa-sign { opacity: .78; }
 .oa-sub { font-size: clamp(10px, 9cqh, 14px); color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .w-onair.on .oa-sub { color: #fecaca; }
 .w-battery, .w-quotaring { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px; gap: 1px; }
@@ -1639,7 +1639,7 @@ body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s e
 .ru-dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, .12); flex: 0 0 auto; }
 .ru-row.on { background: rgba(var(--ambient), .14); }
 .ru-row.on .ru-name { color: var(--text); font-weight: 600; }
-.ru-row.on .ru-dot { background: rgb(var(--ambient)); box-shadow: 0 0 8px rgb(var(--ambient)); }
+.ru-row.on .ru-dot { background: rgb(var(--ambient)); }
 .ru-note { font-size: 12px; color: #fde68a; padding: 2px 2px 4px; }
 .w-rules.paused .ru-row { opacity: .5; }
 
@@ -1855,6 +1855,21 @@ html.beat-3 .dc-mic.on { opacity: .7; }
 .dc-text { margin-top: 10px; font-size: 16px; max-width: 100%; max-height: 4.2em; overflow-y: auto; touch-action: pan-y; word-break: break-word; }
 .dc-text:empty { display: none; }
 .dc-note { margin-top: 6px; font-size: 13px; color: var(--muted); }
+/* Dictation with its keyboard: the microphone and the field on one line, a keyboard's keys under them */
+.w.dc.kb { align-items: stretch; justify-content: center; gap: 8px; padding: 8px 10px; }
+.kb-line { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.kb .dc-mic { width: 44px; height: 44px; }
+.kb .dc-mic .ico { width: 22px; height: 22px; }
+.kb-field { flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .05); color: var(--text); font: inherit; font-size: 17px; padding: 0 14px; }
+.kb-field::placeholder { color: var(--muted); }
+.kb-field:focus { outline: none; border-color: var(--accent, #60a5fa); background: rgba(255, 255, 255, .08); }
+.kb-field:disabled { opacity: .55; }
+.kb-keys { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.kb-key { min-width: 0; height: 40px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .06); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; padding: 0; transition: background-color .15s, border-color .15s; }
+.kb-key .ico { width: 20px; height: 20px; vertical-align: middle; }
+.kb-key:active { background: rgba(255, 255, 255, .14); transform: scale(.96); }
+.kb-key.on { background: color-mix(in srgb, var(--accent, #60a5fa) 28%, transparent); border-color: var(--accent, #60a5fa); }
+.kb-key:disabled { opacity: .4; }
 /* Settings › Display › controls at the top (#181): the page dots and the Allow / Deny buttons move up, for a panel that
    stands below the screen, where the bottom edge is hard to reach */
 body.controls-top #dots { bottom: auto; top: 0; }
@@ -1899,7 +1914,7 @@ body.controls-top .ap-foot { order: -1; margin-bottom: 4px; }
 .sl-initials { font-size: clamp(14px, 9cqh, 26px); font-weight: 800; color: rgba(255, 255, 255, .5); letter-spacing: .04em; }
 .sl-name { font-size: 11px; line-height: 1.2; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sl-status { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sl-tile.running .sl-cover { border-color: #22c55e; box-shadow: 0 0 0 2px rgba(34, 197, 94, .35); }
+.sl-tile.running .sl-cover { border-color: #22c55e; }
 .sl-tile.running .sl-status { color: #4ade80; font-weight: 600; }
 .sl-tile.armed .sl-cover { border-color: rgba(167, 139, 250, .8); box-shadow: 0 0 0 2px rgba(167, 139, 250, .35); }
 .sl-tile.armed .sl-status { color: #ddd6fe; font-weight: 600; }

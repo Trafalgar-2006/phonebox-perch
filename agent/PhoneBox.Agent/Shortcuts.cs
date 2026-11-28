@@ -22,12 +22,7 @@ public static class Shortcuts
 
     private static void PlatformLock()
     {
-#if WINDOWS
         LockWorkStation();
-#else
-        if (OperatingSystem.IsMacOS()) Unix("pmset", "displaysleepnow");
-        else if (Sh.Run("loginctl", "lock-session") is null) Unix("xdg-screensaver", "lock");
-#endif
     }
 
     /// <returns>An error message, or null on success.</returns>
@@ -318,23 +313,12 @@ public static class Shortcuts
                     LockComputer();
                     if (cfg is not null) OnLocked?.Invoke(cfg);
                     break;
-#if WINDOWS
                 case "builtin:monitor-off":
                     MonitorOff();
                     break;
                 case "builtin:mute":
                     Keys.Tap(Keys.VK_VOLUME_MUTE);
                     break;
-#else
-                case "builtin:monitor-off":
-                    if (OperatingSystem.IsMacOS()) Unix("pmset", "displaysleepnow");
-                    else Unix("xset", "dpms", "force", "off");
-                    break;
-                case "builtin:mute":
-                    // false: the output cannot be muted (macOS) or wpctl / pactl failed; a caller must not count it as done
-                    if (!(audio ?? new AudioControl()).ToggleMute()) throw new InvalidOperationException("could not toggle mute on the current output");
-                    break;
-#endif
                 default:
                     Start(sc, number);
                     break;
@@ -385,7 +369,6 @@ public static class Shortcuts
     {
         var psi = StartInfo(sc, value);
         if (TestStart.Value is { } test) { test(psi); return; }
-#if WINDOWS
         LetTheNewWindowComeForward();
         try
         {
@@ -398,16 +381,6 @@ public static class Shortcuts
         {
             StartStandIn(alt, sc);
         }
-#else
-        // a missing program does not throw here: .NET hands the name to xdg-open, which fails on its own
-        if (value is null && TerminalStandIns(sc.Cmd, Environment.GetEnvironmentVariable("TERMINAL")) is { Length: > 0 } alts && Sh.Which(sc.Cmd) is null
-            && alts.Select(Sh.Which).FirstOrDefault(p => p is not null) is { } alt)
-        {
-            StartStandIn(alt, sc);
-            return;
-        }
-        Process.Start(psi);
-#endif
     }
 
     // A stand-in is a fixed program at a full path on disk: start it directly, without the shell and without arguments.
@@ -443,7 +416,6 @@ public static class Shortcuts
     internal static string Home(string s) =>
         s == "~" || s.StartsWith("~/") ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + s[1..] : s.Replace(" ~/", " " + Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + "/");
 
-#if WINDOWS
     /// <summary>
     /// Windows keeps a program started by a background process (the agent answering the phone) behind the window in use,
     /// flashing in the taskbar (#322). A zero-pixel mouse move makes the agent the process that received the last input,
@@ -455,7 +427,8 @@ public static class Shortcuts
         try { if (KeySender.NudgeInput()) AllowSetForegroundWindow(-1 /* ASFW_ANY */); } catch { }
     }
     [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processId);
-    [DllImport("user32.dll")] private static extern bool LockWorkStation();
+    [DllImport("user32.dll", EntryPoint = "LockWorkStation")] private static extern bool LockWorkStationNative();
+    private static bool LockWorkStation() => SideEffects.Blocked || LockWorkStationNative();
 
     /// <summary>
     /// Turns the display off with one WM_SYSCOMMAND / SC_MONITORPOWER, sent to a hidden window of the agent's own.
@@ -473,17 +446,11 @@ public static class Shortcuts
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern nint CreateWindowEx(uint exStyle, string className, string windowName, uint style,
         int x, int y, int width, int height, nint parent, nint menu, nint instance, nint param);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint SendMessage(nint hWnd, uint msg, nint wParam, nint lParam);
+    [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode)] private static extern nint SendMessageNative(nint hWnd, uint msg, nint wParam, nint lParam);
+    private static nint SendMessage(nint hWnd, uint msg, nint wParam, nint lParam) => SideEffects.Blocked ? 0 : SendMessageNative(hWnd, msg, wParam, lParam);
     [DllImport("user32.dll")] private static extern bool DestroyWindow(nint hWnd);
-#else
-    private static void Unix(string tool, params string[] args)
-    {
-        if (Sh.Run(tool, args) is null && Sh.Which(tool) is null) throw new InvalidOperationException($"{tool} is not installed");
-    }
-#endif
 }
 
-#if WINDOWS
 public static class Keys
 {
     public const byte VK_VOLUME_MUTE = 0xAD;
@@ -495,6 +462,6 @@ public static class Keys
         keybd_event(vk, 0, 2 /* KEYEVENTF_KEYUP */, 0);
     }
 
-    [DllImport("user32.dll")] private static extern void keybd_event(byte vk, byte scan, uint flags, nuint extra);
+    [DllImport("user32.dll", EntryPoint = "keybd_event")] private static extern void KeybdEventNative(byte vk, byte scan, uint flags, nuint extra);
+    private static void keybd_event(byte vk, byte scan, uint flags, nuint extra) { if (!SideEffects.Blocked) KeybdEventNative(vk, scan, flags, extra); }
 }
-#endif

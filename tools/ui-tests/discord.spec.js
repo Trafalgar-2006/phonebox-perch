@@ -77,13 +77,6 @@ test('a widget on a neighbouring page does not ask until its page is shown', asy
   expect(await requestsIn(page, 3000)).toBeGreaterThanOrEqual(4);
 });
 
-test('a Discord card that is not showing in a Smart Stack does not ask', async ({ page }) => {
-  await show(page, { counting: true, pages: [{ id: 'st', title: 'Stack', enabled: true, widgets: [{ id: 's', type: 'stack', x: 0, y: 0, w: 6, h: 5,
-    options: { interval: 0, widgets: [{ id: 'n', type: 'note', options: { text: 'Front' } }, { id: 'd', type: 'discord', options: { control: true } }] } }] }] });
-  await expect(page.locator('.stack-item.active .w-note')).toBeVisible();
-  expect(await requestsIn(page, 3000)).toBe(0);
-});
-
 test('the input mode button switches between voice activity and push to talk', async ({ page }) => {
   const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   await show(page);
@@ -393,7 +386,7 @@ test('an unknown share state offers no buttons', async ({ page }) => {
 test('a declined permission says so in the share view, and the buttons keep working', async ({ page }) => {
   await showShare(page, { answers: [{ url: 'share\\?', json: { ready: false, error: null } }] });
   await page.locator('.dc-btn.share').click();
-  await expect(page.locator('.w-discord .empty')).toHaveText('Approve PhoneBox in Discord to share your screen');
+  await expect(page.locator('.w-discord .empty')).toHaveText('Approve Perch in Discord to share your screen');
   await page.locator('.dc-btn.mute').click();
   await expect(page.locator('.dc-btn.mute')).toHaveClass(/\bon\b/);
 });
@@ -545,7 +538,7 @@ test('an answer for a server already left does not replace the newer one', async
 test('a declined permission says so in the chat, and the buttons keep working', async ({ page }) => {
   await showChat(page, { answers: [{ url: 'discord/chat', json: { ready: false, error: null } }] });
   await page.locator('.dc-btn.chat').click();
-  await expect(page.locator('.w-discord .empty')).toHaveText('Approve PhoneBox in Discord to see the chat');
+  await expect(page.locator('.w-discord .empty')).toHaveText('Approve Perch in Discord to see the chat');
   await page.locator('.dc-btn.mute').click();
   await expect(page.locator('.dc-btn.mute')).toHaveClass(/\bon\b/);
 });

@@ -2,7 +2,6 @@ import { $, API, D, LEVEL_COLOR, phoneMediaArt, phoneMediaControl, phoneAudio, p
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
-import { parseWidgets } from './stack.js';
 
 function bindProcessLink(box, sortTarget) {
   if (!hasProcessesPage()) return;
@@ -667,8 +666,6 @@ W.quotas = {
   },
 };
 
-W.codexbar = W.quotas;
-
 W.sessions = {
   needs: ['work', 'tick'],
   create(box) {
@@ -820,33 +817,6 @@ W.sessions = {
           return row;
         }) : [h('div', 'empty', t('w.noAiSessions'))];
         list.replaceChildren(...rows);
-      },
-    };
-  },
-};
-
-W.github = {
-  needs: ['work'],
-  create(box) {
-    box.style.setProperty('--c', '#c9d1d9');
-    const user = h('span', 'w-sum'), bell = h('span', 'gh-bell');
-    const rc = h('b'), mc = h('b'), rev = h('div', 'gh-list'), mine = h('div', 'gh-list'), err = h('div', 'gh-err', tp('Waiting for GitHub data…'));
-    box.append(h('div', 'w-head', h('span', 's-label', 'GitHub'), user, bell),
-      h('div', 'gh-sec', h('span', null, tp('Review requests')), rc), rev,
-      h('div', 'gh-sec', h('span', null, tp('My pull requests')), mc), mine, err);
-    return {
-      update() {
-        const g = D.work?.github;
-        if (!g) return;
-        const rows = Math.max(1, Math.floor((box.clientHeight - 90) / 25));
-        user.textContent = g.user ? '@' + g.user : '';
-        bell.replaceChildren(rich(`🔔 ${g.notifications >= 50 ? '50+' : g.notifications}`));
-        rc.textContent = g.reviewRequests.length;
-        mc.textContent = g.myPrs.length;
-        const nRev = Math.min(g.reviewRequests.length || 1, Math.max(1, Math.floor(rows / 2)));
-        rev.replaceChildren(...(g.reviewRequests.length ? g.reviewRequests.slice(0, nRev).map((p) => prRow(p, false)) : [h('div', 'gh-pr', t('w.noReviews'))]));
-        mine.replaceChildren(...(g.myPrs.length ? g.myPrs.slice(0, Math.max(1, rows - nRev)).map((p) => prRow(p, true)) : [h('div', 'gh-pr', t('w.noPrs'))]));
-        err.textContent = g.error ? 'GitHub: ' + g.error : '';
       },
     };
   },
@@ -1095,10 +1065,9 @@ function lastWeek() {
   const noon = new Date(); noon.setHours(12, 0, 0, 0);
   return Array.from({ length: 7 }, (_, i) => { const d = new Date(noon); d.setDate(noon.getDate() - 6 + i); return d; });
 }
-/** A Focus history widget the panel shows: on a page that is on, on its own or as a card of a Smart Stack that is on. */
+/** A Focus history widget the panel shows: on a page that is on. */
 function focusHistoryShown() {
-  return (cfg.pages || []).some((p) => p.enabled !== false && (p.widgets || []).some((w) => w.type === 'focushistory'
-    || (w.type === 'stack' && parseWidgets(w.options?.widgets).some((c) => c.type === 'focushistory'))));
+  return (cfg.pages || []).some((p) => p.enabled !== false && (p.widgets || []).some((w) => w.type === 'focushistory'));
 }
 /** The stored minutes of the last seven days only; days before them are dropped from storage too. */
 function focusWeek() {
@@ -1450,172 +1419,10 @@ W.note = {
   },
 };
 
-// Page buttons: one button per page (the ticked ones, or all), the page you are on highlighted. A tap goes there the
-// same way a rule or a webhook does.
-W.pagebuttons = {
-  bare: true, needs: ['tick'],
-  create(box, { o }) {
-    const list = h('div', 'pgb');
-    if (o.title) box.append(h('div', 'w-title', o.title));
-    box.append(list);
-    let shown = '';
-    const render = () => {
-      const ids = Array.isArray(o.ids) ? o.ids : [];
-      let items = pages.map((p, i) => ({ p, i })).filter(({ p }) => !ids.length || ids.includes(p.id));
-      if (!items.length) items = pages.map((p, i) => ({ p, i })); // the ticked pages are gone: show them all
-      const key = items.map(({ p, i }) => `${i}:${p.id}:${p.icon || ''}:${p.title}`).join('|');
-      if (key !== shown) {
-        shown = key;
-        list.replaceChildren(...items.map(({ p, i }) => {
-          const b = h('button', 'pgb-b', p.icon ? h('span', 'pgb-i', rich(p.icon)) : null, h('span', 'pgb-t', p.title || `${i + 1}`));
-          b.type = 'button';
-          b.dataset.i = i;
-          b.setAttribute('aria-label', `${i + 1} · ${p.title || ''}`);
-          b.onclick = (e) => { e.stopPropagation(); haptic(); gotoPageRef(i + 1); };
-          return b;
-        }));
-      }
-      list.querySelectorAll('.pgb-b').forEach((b) => b.classList.toggle('on', +b.dataset.i === curPage));
-      fit();
-    };
-    // columns for the widget's shape: buttons about twice as wide as tall, with few empty cells
-    let fitted = '';
-    const fit = () => {
-      const n = list.children.length, W = list.clientWidth, H = list.clientHeight;
-      if (!n || !W || !H) return;
-      let best = 1, score = Infinity;
-      for (let cols = 1; cols <= n; cols++) {
-        const rows = Math.ceil(n / cols);
-        const s = Math.abs(Math.log((W / cols) / (H / rows) / 2)) + 0.15 * (cols * rows - n);
-        if (s < score) { score = s; best = cols; }
-      }
-      const value = `repeat(${best}, minmax(0, 1fr))`;
-      if (value !== fitted) { fitted = value; list.style.gridTemplateColumns = value; }
-    };
-    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
-    watch?.observe(list);
-    render();
-    return { update: render, destroy() { watch?.disconnect(); } };
-  },
-};
-
 W.label = {
   bare: true, needs: [],
   create(box, { o }) {
     box.append(h('div', 'lbl-t', o.text || ''));
     return {};
-  },
-};
-
-W.command = {
-  needs: ['tick'],
-  create(box, { o, page, w }) {
-    const out = h('div', 'cmd-o', '…'), foot = h('div', 'cmd-f', '');
-    box.append(h('div', 'w-title', o.title || en('Command')), out, foot);
-    let last = 0, busy = false, res = null;
-    const load = async (force) => {
-      if (busy) return;
-      busy = true;
-      try {
-        res = await api(`/widget/${encodeURIComponent(page.id)}/${encodeURIComponent(w.id)}${force ? '?force=true' : ''}`, 'GET', 4000);
-        const text = res.output ?? '';
-        out.textContent = text || (res.running ? t('w.running') : t('w.noOutput'));
-        const short = text.length <= 14 && !text.includes('\n');
-        out.classList.toggle('big', short);
-        box.classList.toggle('bad', res.ok === false);
-      } catch (_) { if (!res) out.textContent = online ? t('w.unavailable') : '—'; }
-      busy = false;
-    };
-    box.addEventListener('click', () => { haptic(); last = Date.now(); load(true).then(() => setTimeout(() => load(false), 1500)); });
-    return {
-      update() {
-        if (res?.at) foot.textContent = (res.running ? 'refreshing · ' : '') + ago(res.at) + (res.durationMs ? ` · ${Math.round(res.durationMs)} ms` : '');
-        if (!online || Date.now() - last < (res?.running || !res?.at ? 2000 : 5000)) return;
-        last = Date.now();
-        load(false);
-      },
-    };
-  },
-};
-
-W.push = {
-  needs: ['push', 'tick'],
-  create(box, { o }) {
-    const key = o.key || '';
-    let lastAt = -1;
-    const render = () => {
-      const item = D.push[key];
-      if (!item) {
-        if (lastAt === 0) return;
-        lastAt = 0;
-        box.style.removeProperty('--c');
-        box.replaceChildren(h('div', 'w-title', o.title || key), h('div', 'push-empty', t('w.noDataYet'), h('code', null, `POST /api/push/${key}`)));
-        return;
-      }
-      const ageEl = box.querySelector('.push-age');
-      if (item.at === lastAt) { if (ageEl) ageEl.textContent = ago(item.at); return; }
-      lastAt = item.at;
-      const v = pushView(item);
-      const lvl = levelOf(v);
-      const c = v.color || LEVEL_COLOR[lvl] || '';
-      if (c) box.style.setProperty('--c', c); else box.style.removeProperty('--c');
-      const unit = v.unit ?? o.unit ?? '';
-      const style = o.style && o.style !== 'auto' ? o.style : v.items ? 'list' : 'big';
-      const title = h('div', 'w-title', v.icon ? rich(v.icon + ' ') : '', o.title || v.title || key, h('span', 'push-age w-sub', ago(item.at)));
-      let body;
-      if (style === 'list') {
-        const items = v.items || (v.value != null ? [v.value] : []);
-        body = h('div', 'push-list', items.slice(0, 30).map((x) => {
-          if (x && typeof x === 'object') {
-            const li = h('div', 'pl-i', h('span', 'pl-l', x.label ?? x.title ?? x.name ?? ''), h('span', 'pl-v', fmtValue(x.value ?? x.status ?? '')));
-            const lc = LEVEL_COLOR[x.level || levelOf({ value: x.value ?? x.status })];
-            if (lc) li.style.setProperty('--lc', lc);
-            return li;
-          }
-          return h('div', 'pl-i', h('span', 'pl-l', fmtValue(x)));
-        }));
-      } else if (style === 'gauge') {
-        const min = v.min ?? (typeof o.min === 'number' ? o.min : 0), max = v.max ?? (typeof o.max === 'number' ? o.max : 100);
-        const num = typeof v.value === 'number' ? v.value : parseFloat(v.value);
-        const pct = v.progress != null ? v.progress * 100 : Number.isFinite(num) ? ((num - min) / (max - min || 1)) * 100 : 0;
-        const dial = h('div', 'g-dial');
-        dial.innerHTML = ringSvg(pct);
-        dial.appendChild(h('div', 'g-val', fmtValue(v.value ?? Math.round(pct)), h('small', null, unit)));
-        box.style.setProperty('--q', c || 'var(--cpu)');
-        body = h('div', 'push-gauge', dial, v.sub ? h('div', 'g-sub', v.sub) : null);
-      } else {
-        body = h('div', 'push-big', h('div', 'pv', fmtValue(v.value), unit ? h('small', null, unit) : null),
-          v.sub ? h('div', 'ps', String(v.sub)) : null,
-          v.progress != null ? h('div', 'track', h('i')) : null);
-        const bar = body.querySelector('.track i');
-        if (bar) bar.style.width = Math.max(0, Math.min(100, v.progress * 100)) + '%';
-      }
-      box.className = box.className.replace(/\bps-\w+/g, '') + ' ps-' + style;
-      box.replaceChildren(title, body);
-    };
-    return { update: render };
-  },
-};
-
-W.inbox = {
-  needs: ['notes', 'tick'],
-  create(box) {
-    const list = h('div', 'inbox');
-    const clear = h('button', 'mini-btn', tp('Clear'));
-    clear.addEventListener('click', () => { haptic(); D.notes = []; store.set('notes', []); emit('notes'); });
-    box.append(h('div', 'w-title', en('Notifications'), clear), list);
-    let shown = '';
-    return {
-      update(kind) {
-        const key = D.notes.length + ':' + (D.notes[0]?.at || 0) + ':' + Math.floor(Date.now() / 60000);
-        if (key === shown && kind === 'tick') return;
-        shown = key;
-        list.replaceChildren(...(D.notes.length ? D.notes.map((n) => {
-          const e = h('div', 'ib-i', h('div', 'ib-h', h('b', null, n.title || n.text), h('span', null, ago(n.at))), n.title && n.text ? h('div', 'ib-t', n.text) : null);
-          e.style.setProperty('--lc', LEVEL_COLOR[n.level] || 'var(--dim)');
-          return e;
-        }) : [h('div', 'empty', t('w.notifyEmpty'))]));
-      },
-    };
   },
 };

@@ -51,10 +51,3 @@ test('mics off, camera off says plainly that the camera was not turned off when 
   expect((await devices(page)).filter((d) => d.direction === 'input').every((d) => d.muted)).toBe(true);
 });
 
-test('mics off, camera off reports in the panel language', async ({ page }) => {
-  await show(page, { obs: { enabled: false }, display: { language: 'de' } });
-  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-  await expect(page.locator('.control-deck .w-title').first()).toHaveText('Mikros aus, Kamera aus');
-  await page.getByRole('button', { name: 'Mikrofone stummschalten + OBS-Kamera stoppen' }).click();
-  await expect(page.locator('#toast')).toHaveText('Mikrofone stummgeschaltet · Kamera nicht ausgeschaltet: OBS ist nicht verbunden');
-});

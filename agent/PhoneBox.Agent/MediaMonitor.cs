@@ -123,6 +123,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
 
     public async Task<bool> Control(string action, long? ms)
     {
+        if (SideEffects.Blocked) return false; // the tests run this build (see SideEffects)
         var s = _mgr?.GetCurrentSession();
         if (s is null)
         {
@@ -144,6 +145,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
 
     public async Task<bool> PauseAsync()
     {
+        if (SideEffects.Blocked) return false;
         var s = _mgr?.GetCurrentSession();
         if (s is null || s.GetPlaybackInfo().PlaybackStatus != GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
             return false;

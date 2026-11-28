@@ -448,30 +448,6 @@ test('a live playlist with two controls on its target is not shown as unavailabl
   await expect(ui.boxes).toHaveText(['Chill', 'Focus']);
 });
 
-test('edge 15: a Plex playlists widget inside a stack writes its ids to the stack item', async ({ page }) => {
-  await page.goto('/settings/#pages');
-  await page.waitForFunction(() => typeof saved === 'string' && saved !== '' && cfg && cfg.pages);
-  await holdPlexRequests(page);
-  expect(await page.evaluate(async (controls) => {
-    cfg.controls = { ...(cfg.controls || {}), ...controls, actions: [], profiles: [] };
-    return save();
-  }, connection('https://plex.example.test', 'token-a'))).toBe(true);
-  await page.evaluate(() => {
-    const p = curPage();
-    p.widgets.push({ id: 'st-test', type: 'stack', x: 0, y: 0, w: 6, h: 4, options: { widgets: [{ id: 'pp-in', type: 'plex-playlists', enabled: true, options: {} }] } });
-    selWidget = p.widgets.length - 1;
-    activeStackSubIdx = 0;
-    renderInspector();
-  });
-  const field = page.locator('#inspector .stack-sub-config .field', { hasText: 'Plex playlists (none ticked = all)' });
-  await expect(field).toBeVisible();
-  await answer(page, 0, PLAYLISTS);
-  await field.locator('label.check', { hasText: 'Chill' }).locator('input').check();
-  const s = await page.evaluate(() => ({ ids: curPage().widgets.at(-1).options.widgets[0].options.ids, actions: cfg.controls.actions.map((a) => a.id) }));
-  expect(s.ids).toEqual(['plex-12']);
-  expect(s.actions).toEqual(['plex-12']);
-});
-
 test('the checklist asks to save first when the Plex fields are not saved, and loads nothing', async ({ page }) => {
   const ui = await inspector(page);
   await answer(page, 0, PLAYLISTS);

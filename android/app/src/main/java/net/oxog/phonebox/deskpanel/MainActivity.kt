@@ -861,9 +861,11 @@ class MainActivity : Activity(), SensorEventListener {
         /** The phone's-music calls do nothing while its switch is off, keyed or not. */
         private fun phoneMediaOn() = BridgePrefs.phoneMediaEnabled(applicationContext)
 
-        private val validTrackpadTypes = setOf("move", "click", "rightClick", "mousedown", "mouseup", "scroll", "hscroll") +
-            // multi-finger gestures: three or four fingers swiping, four or five spreading or pinching (the agent follows the Mac's settings)
-            listOf("swipe3up", "swipe3down", "swipe3left", "swipe3right", "swipe4up", "swipe4down", "swipe4left", "swipe4right", "spread", "pinch")
+        private val validTrackpadTypes = setOf("move", "click", "rightClick", "mousedown", "mouseup", "scroll", "hscroll", "zoom") +
+            // multi-finger gestures: three or four fingers swiping or tapping, four or five spreading or pinching (the agent
+            // follows the computer's own touchpad settings, a Mac's or Windows')
+            listOf("swipe3up", "swipe3down", "swipe3left", "swipe3right", "swipe4up", "swipe4down", "swipe4left", "swipe4right",
+                "tap3", "tap4", "spread", "pinch")
 
         /** The song the phone itself plays, as the Now playing widget's media object, or "null" (see [PhoneMediaMonitor]). */
         @JavascriptInterface

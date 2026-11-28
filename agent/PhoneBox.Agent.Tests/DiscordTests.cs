@@ -146,20 +146,6 @@ public sealed class DiscordTests : IDisposable
         }));
     }
 
-    [Fact]
-    public async Task A_bar_card_in_an_enabled_stack_allows_what_the_bar_does()
-    {
-        StackWithBar(cardEnabled: true, pageEnabled: true);
-        var cfg = Config();
-        Assert.True(DiscordMonitor.BarControl(cfg));
-        foreach (var action in DiscordMonitor.BarActions) Assert.True(DiscordMonitor.ControlAllowed(cfg, action), action);
-        Assert.False(DiscordMonitor.ControlAllowed(cfg, "join"));
-        Assert.True(DiscordMonitor.ShareStateWanted(cfg));
-        var monitor = new DiscordMonitor(new ConfigStore(_configPath), NullLogger<DiscordMonitor>.Instance);
-        Assert.NotEqual("control", (await monitor.ShareActAsync("stop", null))?.Code);
-        Assert.Equal("control", (await monitor.ShareActAsync("pick", null))?.Code);
-    }
-
     [Theory]
     [InlineData(false, true)]  // the card is switched off in the stack
     [InlineData(true, false)]  // the stack is on a page that is switched off
@@ -203,8 +189,6 @@ public sealed class DiscordTests : IDisposable
 
     [Theory]
     [InlineData("config.default.json")]
-    [InlineData("config.default.linux.json")]
-    [InlineData("config.default.macos.json")]
     public void The_default_settings_ship_with_the_switch_off(string file)
     {
         var path = Path.Combine(AppContext.BaseDirectory, file);

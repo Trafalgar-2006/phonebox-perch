@@ -9,8 +9,8 @@ const FIXTURES = {
   'waiting session dot': { html: '<div class="sess waiting"><span class="st"></span></div>', sel: '.sess .st', prop: 'opacity', values: ['1', '0.35'] },
   'busy session dot': { html: '<div class="sess busy"><span class="st"></span></div>', sel: '.sess .st', prop: 'opacity', values: ['1', '0.35'] },
   'shell session dot': { html: '<div class="sess shell"><span class="st"></span></div>', sel: '.sess .st', prop: 'opacity', values: ['1', '0.35'] },
-  'OBS LED': { html: '<div class="obs-pill on"><span class="obs-led"></span></div>', sel: '.obs-led', prop: 'boxShadow' },
-  'on-air sign': { html: '<div class="w-onair on"><div class="oa-sign">ON AIR</div></div>', sel: '.oa-sign', prop: 'boxShadow' },
+  'OBS LED': { html: '<div class="obs-pill on"><span class="obs-led"></span></div>', sel: '.obs-led', prop: 'opacity', values: ['1', '0.6'] },
+  'on-air sign': { html: '<div class="w-onair on"><div class="oa-sign">ON AIR</div></div>', sel: '.oa-sign', prop: 'opacity', values: ['1', '0.78'] },
   'dictation mic': { html: '<button class="dc-mic on" type="button">M</button>', sel: '.dc-mic', prop: 'opacity', values: ['1', '0.7'] },
 };
 const RADIO = '<div class="radio-card is-playing"><div class="radio-logo-box"><span class="radio-eq"><i></i><i></i><i></i></span></div></div>';

@@ -478,7 +478,6 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
     /// <summary>A JPEG whose long edge is at most <see cref="LongEdge"/>, turned upright; null where no converter is available.</summary>
     private static byte[]? Scale(string path, CancellationToken ct)
     {
-#if WINDOWS
         using var src = System.Drawing.Image.FromFile(path);
         var orientation = src.PropertyIdList.Contains(0x0112) && src.GetPropertyItem(0x0112)?.Value is { Length: > 0 } v ? v[0] : 1;
         var scale = Math.Min(1.0, (double)LongEdge / Math.Max(src.Width, src.Height));
@@ -504,30 +503,5 @@ public sealed partial class PhotoFrame(ConfigStore config, ILogger<PhotoFrame> l
         using var ms = new MemoryStream();
         bmp.Save(ms, codec, ps);
         return ms.ToArray();
-#else
-        if (!OperatingSystem.IsMacOS()) return null;
-        // sips keeps the EXIF orientation, which the WebView honours; its output isn't read, so it isn't redirected
-        var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "phonebox-photo-" + Guid.NewGuid().ToString("N") + ".jpg");
-        try
-        {
-            var psi = new ProcessStartInfo("/usr/bin/sips") { UseShellExecute = false };
-            foreach (var a in new[] { "-Z", LongEdge.ToString(System.Globalization.CultureInfo.InvariantCulture), "-s", "format", "jpeg", "-s", "formatOptions", "85", path, "--out", tmp })
-                psi.ArgumentList.Add(a);
-            using var p = Process.Start(psi);
-            if (p is null) return null;
-            // killed when the request goes away or after 20 s, so an abandoned conversion doesn't hold the queue
-            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            limit.CancelAfter(20_000);
-            try { p.WaitForExitAsync(limit.Token).GetAwaiter().GetResult(); }
-            catch (OperationCanceledException)
-            {
-                try { p.Kill(entireProcessTree: true); } catch { }
-                ct.ThrowIfCancellationRequested();
-                return null;
-            }
-            return p.ExitCode == 0 && File.Exists(tmp) ? File.ReadAllBytes(tmp) : null;
-        }
-        finally { try { File.Delete(tmp); } catch { } }
-#endif
     }
 }

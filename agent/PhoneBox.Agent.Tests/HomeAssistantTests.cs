@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PhoneBox.Agent;
 using Xunit;
 
-/// <summary>Talks to a fake Home Assistant: states are filtered to the widgets' entities, switching maps to services.</summary>
+/// <summary>Talks to a fake Home Assistant: the entity picker in Settings and the connection test.</summary>
 public sealed class HomeAssistantTests : IDisposable
 {
     private readonly HttpListener _server;
@@ -77,120 +77,6 @@ public sealed class HomeAssistantTests : IDisposable
     private static JsonElement Json(object o) => JsonSerializer.SerializeToElement(o, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
     [Fact]
-    public async Task StatesAreFilteredToWidgetEntities()
-    {
-        var ha = Client(control: false);
-        var r = Json(await ha.StatesAsync(["light.desk", "sensor.temp", "switch.secret"]));
-        Assert.True(r.GetProperty("configured").GetBoolean());
-        var ids = r.GetProperty("entities").EnumerateArray().Select(e => e.GetProperty("id").GetString()).ToList();
-        Assert.Equal(["light.desk", "sensor.temp"], ids); // switch.secret is not in any widget
-        var temp = r.GetProperty("entities")[1];
-        Assert.Equal("21.43", temp.GetProperty("state").GetString());
-        Assert.Equal("°C", temp.GetProperty("unit").GetString());
-        Assert.Equal("temperature", temp.GetProperty("deviceClass").GetString());
-    }
-
-    [Fact]
-    public async Task SwitchingNeedsTheWidgetsPermission()
-    {
-        var ha = Client(control: false);
-        Assert.NotNull(await ha.ToggleAsync("light.desk"));
-        Assert.Empty(_calls);
-    }
-
-    [Fact]
-    public async Task SwitchingCallsTheRightService()
-    {
-        var ha = Client(control: true);
-        await ha.StatesAsync(["lock.door"]); // the lock's current state decides lock / unlock
-        Assert.Null(await ha.ToggleAsync("light.desk"));
-        Assert.Null(await ha.ToggleAsync("lock.door"));
-        Assert.NotNull(await ha.ToggleAsync("sensor.temp"));    // sensors cannot be switched
-        Assert.NotNull(await ha.ToggleAsync("switch.secret"));  // not in a widget
-        Assert.Equal(["/api/services/homeassistant/toggle {\"entity_id\":\"light.desk\"}", "/api/services/lock/unlock {\"entity_id\":\"lock.door\"}"], _calls);
-    }
-
-    [Fact]
-    public async Task ItemsReplaceTheLegacyEntityList()
-    {
-        var ha = Client(control: true, items: new object[] { new { id = "light.desk" }, new { id = "light.desk" }, new { id = "nodot" }, new { name = "no id" }, "junk" });
-        var r = Json(await ha.StatesAsync(["light.desk", "switch.secret"]));
-        Assert.Equal(["light.desk"], r.GetProperty("entities").EnumerateArray().Select(e => e.GetProperty("id").GetString()).ToList()); // switch.secret is only in the ignored legacy string
-    }
-
-    [Fact]
-    public async Task ANonEmptyItemsListIsFinalEvenWhenNoRowIsUsable()
-    {
-        var ha = Client(control: true, items: new object[] { new { id = "nodot" }, new { name = "no id" } });
-        var r = Json(await ha.StatesAsync(["switch.secret"])); // listed only in the legacy string
-        Assert.Empty(r.GetProperty("entities").EnumerateArray());
-        Assert.NotNull(await ha.ToggleAsync("switch.secret"));
-        Assert.Empty(_calls);
-    }
-
-    [Fact]
-    public async Task TheCapCountsUsableRowsNotAllRows()
-    {
-        // 300 unusable rows in front must not hide the valid one after them
-        var junk = Enumerable.Range(0, 300).Select(i => (object)new { id = $"nodot{i}" });
-        var ha = Client(control: true, items: junk.Append(new { id = "light.desk" }).ToArray());
-        var r = Json(await ha.StatesAsync(["light.desk"]));
-        Assert.Equal(["light.desk"], r.GetProperty("entities").EnumerateArray().Select(e => e.GetProperty("id").GetString()).ToList());
-    }
-
-    [Fact]
-    public void AtMostTwoHundredUsableRowsAreRead()
-    {
-        var items = Enumerable.Range(0, 250).Select(i => new { id = $"sensor.s{i}" }).ToArray();
-        var w = new WidgetConfig { Type = "ha", Options = new() { ["items"] = JsonSerializer.SerializeToElement(items) } };
-        Assert.Equal(200, HomeAssistant.ItemsOf(w).Count());
-    }
-
-    [Fact]
-    public async Task StatesOfAHiddenPagesWidgetAreNotRead()
-    {
-        var ha = Client(control: true, items: new object[] { new { id = "light.desk" } }, pageEnabled: false);
-        var r = Json(await ha.StatesAsync(["light.desk"]));
-        Assert.Empty(r.GetProperty("entities").EnumerateArray());
-    }
-
-    [Fact]
-    public async Task AnEmptyItemsListFallsBackToTheLegacyEntityString()
-    {
-        var ha = Client(control: true, items: Array.Empty<object>());
-        var r = Json(await ha.StatesAsync(["switch.secret", "light.desk"]));
-        Assert.Equal(["switch.secret"], r.GetProperty("entities").EnumerateArray().Select(e => e.GetProperty("id").GetString()).ToList());
-    }
-
-    [Fact]
-    public async Task EachItemHasItsOwnSwitchingPermission()
-    {
-        // light.desk inherits the widget's flag (on), lock.door opts out, sensor.temp is listed but is not switchable
-        var ha = Client(control: true, items: new object[] { new { id = "light.desk" }, new { id = "lock.door", control = false }, new { id = "scene.movie", control = true } });
-        await ha.StatesAsync(["lock.door"]);
-        Assert.Null(await ha.ToggleAsync("light.desk"));
-        Assert.NotNull(await ha.ToggleAsync("lock.door"));
-        Assert.Equal(["/api/services/homeassistant/toggle {\"entity_id\":\"light.desk\"}"], _calls);
-    }
-
-    [Fact]
-    public async Task AnItemCanAllowSwitchingWhenTheWidgetDoesNot()
-    {
-        var ha = Client(control: false, items: new object[] { new { id = "light.desk", control = true }, new { id = "lock.door" } });
-        await ha.StatesAsync(["lock.door"]);
-        Assert.Null(await ha.ToggleAsync("light.desk"));
-        Assert.NotNull(await ha.ToggleAsync("lock.door")); // no flag of its own: the widget's (off) applies
-    }
-
-    [Fact]
-    public async Task SwitchingStopsWhenThePageIsHidden()
-    {
-        var ha = Client(control: true, items: new object[] { new { id = "light.desk", control = true } }, pageEnabled: false);
-        Assert.NotNull(await ha.ToggleAsync("light.desk"));
-        Assert.Empty(_calls);
-    }
-
-    [Fact]
     public async Task TheEntityPickerListsEverythingHomeAssistantKnows()
     {
         var ha = Client(control: false);
@@ -211,59 +97,10 @@ public sealed class HomeAssistantTests : IDisposable
     }
 
     [Fact]
-    public async Task TheDashboardListShowsTheAddressThePhoneGets()
-    {
-        // nothing answers on port 9, so the list comes back with an error, and still with the phone's address
-        File.WriteAllText(_configPath, """{"homeAssistant":{"url":"http://user:pass@127.0.0.1:9","token":"secret"}}""");
-        var ha = new HomeAssistant(new ConfigStore(_configPath), NullLogger<HomeAssistant>.Instance);
-        var list = Json(await ha.ListDashboardsAsync());
-        Assert.False(string.IsNullOrEmpty(list.GetProperty("error").GetString()));
-        Assert.Equal("http://127.0.0.1:9", list.GetProperty("phoneUrl").GetString());
-        Assert.DoesNotContain("pass", list.GetRawText());
-    }
-
-    [Fact]
     public async Task TestReportsABadToken()
     {
         Assert.Equal("Connected", await HomeAssistant.TestAsync(_url, "secret"));
         Assert.Equal("The token was rejected", await HomeAssistant.TestAsync(_url, "wrong"));
-    }
-
-    [Fact]
-    public async Task ToggleHandlesUnconfiguredSettingsColdLockCacheAndWidgetEntityEdits()
-    {
-        File.WriteAllText(_configPath, """{"pages":[{"id":"home","title":"Home","widgets":[{"id":"ha","type":"ha","x":0,"y":0,"w":6,"h":3,"options":{"entities":"light.desk","control":true}}]}]}""");
-        var uncfg = new HomeAssistant(new ConfigStore(_configPath), NullLogger<HomeAssistant>.Instance);
-        var err = await uncfg.ToggleAsync("light.desk");
-        Assert.NotNull(err);
-        Assert.DoesNotContain("Object reference", err, StringComparison.OrdinalIgnoreCase);
-
-        _doorState = "locked";
-        var ha = Client(control: true);
-        Assert.Null(await ha.ToggleAsync("lock.door"));
-        Assert.Null(await ha.ToggleAsync("lock.door"));
-        Assert.Equal([
-            "/api/services/lock/unlock {\"entity_id\":\"lock.door\"}",
-            "/api/services/lock/lock {\"entity_id\":\"lock.door\"}",
-        ], _calls);
-
-        File.WriteAllText(_configPath, JsonSerializer.Serialize(new
-        {
-            homeAssistant = new { url = _url, token = "secret" },
-            pages = new[] { new { id = "home", title = "Home", widgets = new object[] { new { id = "ha", type = "ha", x = 0, y = 0, w = 6, h = 3, options = new { entities = "light.desk", control = true } } } } },
-        }));
-        var store = new ConfigStore(_configPath);
-        var cacheHa = new HomeAssistant(store, NullLogger<HomeAssistant>.Instance);
-        _ = await cacheHa.StatesAsync(["light.desk"]);
-
-        File.WriteAllText(_configPath, JsonSerializer.Serialize(new
-        {
-            homeAssistant = new { url = _url, token = "secret" },
-            pages = new[] { new { id = "home", title = "Home", widgets = new object[] { new { id = "ha", type = "ha", x = 0, y = 0, w = 6, h = 3, options = new { entities = "light.desk, sensor.temp", control = true } } } } },
-        }));
-        File.SetLastWriteTimeUtc(_configPath, DateTime.UtcNow.AddSeconds(5));
-        var updated = Json(await cacheHa.StatesAsync(["light.desk", "sensor.temp"]));
-        Assert.Equal("21.43", updated.GetProperty("entities")[1].GetProperty("state").GetString());
     }
 
     public void Dispose()

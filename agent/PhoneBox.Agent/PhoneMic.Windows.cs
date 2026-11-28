@@ -1,4 +1,3 @@
-#if WINDOWS
 #pragma warning disable CS0618 // WasapiOut: its replacement (WasapiPlayer) is new in NAudio 3; the plain shared-mode player is all this needs
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
@@ -64,4 +63,3 @@ internal sealed class WasapiPcmOutput : IPcmOutput, IWaveProvider
         try { _device.Dispose(); } catch { }
     }
 }
-#endif

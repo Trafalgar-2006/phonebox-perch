@@ -121,19 +121,16 @@ public sealed class WslWatchTests : IDisposable
     }
 
     [Fact]
-    public void TurningASourceOffHidesItsRowsAtOnceAndWslSessionsKeepTheirHome()
+    public void WslSessionsKeepTheirHomeAndGoWhenWatchingIsTurnedOff()
     {
         var root = Distro("U");
         var home = Path.Combine(root, "home", "dev");
         ClaudeSession(home, 15119, 883762, "aaaa-live", "/home/dev/phonebox");
         Process(root, 15119, 883762);
-        CursorChat(Path.Combine(home, ".cursor", "projects"), "home-dev-site", "44444444-dddd", "assistant");
         var monitor = new SessionMonitor(NullLogger<SessionMonitor>.Instance);
         IReadOnlyList<WslHomes.Entry> Running() => [new WslHomes.Entry("U", root, home)];
 
-        Assert.Equal(["claude", "cursor"], monitor.ReadWsl(true, true, Running).Select(s => s.Tool).Order());
-        // within the 5-second refresh: the Cursor rows must not linger once Cursor is turned off
-        Assert.Equal(["claude"], monitor.ReadWsl(true, false, Running).Select(s => s.Tool));
+        Assert.Equal(["claude"], monitor.ReadWsl(true, Running).Select(s => s.Tool));
         // its conversation is read from the distro while it runs, and not at all once it stopped
         Assert.Equal(home, monitor.ConversationHome("claude:aaaa-live", out var usable, _ => true));
         Assert.True(usable);
@@ -141,50 +138,8 @@ public sealed class WslWatchTests : IDisposable
         Assert.False(usable);
         Assert.Null(monitor.ConversationHome("claude:native", out usable, _ => throw new InvalidOperationException("native: no WSL query")));
         Assert.True(usable);
-        Assert.Empty(monitor.ReadWsl(false, false, Running));
+        Assert.Empty(monitor.ReadWsl(false, Running));
         Assert.Null(monitor.WslOf("claude:aaaa-live"));
     }
 
-    private static string CursorChat(string projectsRoot, string slug, string id, string lastRole)
-    {
-        var dir = Path.Combine(projectsRoot, slug, "agent-transcripts", id);
-        Directory.CreateDirectory(dir);
-        var file = Path.Combine(dir, id + ".jsonl");
-        File.WriteAllText(file, $$"""{"role":"{{lastRole}}","message":"PRIVATE"}""" + "\n");
-        File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(-1));
-        return file;
-    }
-
-    [Fact]
-    public void CursorReadsSeveralProjectRootsWithoutForgettingEachOthersCache()
-    {
-        var monitor = new SessionMonitor(NullLogger<SessionMonitor>.Instance);
-        var windows = Path.Combine(_share, "win", "projects");
-        var wsl = Path.Combine(Distro("U"), "home", "dev", ".cursor", "projects");
-        var winFile = CursorChat(windows, "C-Users-dev-site", "11111111-aaaa", "assistant");
-        CursorChat(wsl, "home-dev-nox-tasks", "22222222-bbbb", "user");
-        var storage = Path.Combine(_share, "no-storage");
-
-        Assert.Equal("cursor:11111111-aaaa", Assert.Single(monitor.ReadCursor(windows, storage)).Id);
-        var inWsl = Assert.Single(monitor.ReadCursor(wsl, storage));
-        Assert.Equal("cursor:22222222-bbbb", inWsl.Id);
-        Assert.Equal("busy", inWsl.Status);
-        // reading the WSL root kept the Windows transcript's parsed role
-        var info = new FileInfo(winFile);
-        Assert.True(monitor.HasCachedCursorRole(info.FullName, info.LastWriteTimeUtc, info.Length));
-    }
-
-    [Fact]
-    public void CursorNamesARemoteWslFolderAfterItsLinuxPath()
-    {
-        var monitor = new SessionMonitor(NullLogger<SessionMonitor>.Instance);
-        var wsl = Path.Combine(Distro("U"), "home", "dev", ".cursor", "projects");
-        CursorChat(wsl, "home-dev-nox-tasks", "33333333-cccc", "assistant");
-        var ws = Path.Combine(_share, "workspaceStorage", "abc");
-        Directory.CreateDirectory(ws);
-        File.WriteAllText(Path.Combine(ws, "workspace.json"), """{"folder":"vscode-remote://wsl%2Bubuntu-26.04/home/dev/nox-tasks"}""");
-
-        // without the mapping the name would be the slug's last part, "tasks"
-        Assert.Equal("nox-tasks", Assert.Single(monitor.ReadCursor(wsl, Path.Combine(_share, "workspaceStorage"))).Project);
-    }
 }

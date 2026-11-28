@@ -24,10 +24,7 @@ public sealed class AppConsoleTests : IDisposable
             { "pages": [ { "id": "p", "title": "P", "enabled": {{(pageEnabled ? "true" : "false")}},
                 "widgets": [ { "id": "c", "type": "app-console", "x": 0, "y": 0, "w": 6, "h": 4, "options": { "control": {{(control ? "true" : "false")}} } } ] },
                 { "id": "q", "title": "Q", "enabled": true, "widgets": [
-                  { "id": "c", "type": "app-console", "x": 0, "y": 0, "w": 6, "h": 4, "options": { "control": false } },
-                  { "id": "s", "type": "stack", "x": 6, "y": 0, "w": 6, "h": 4, "options": { "widgets": [
-                    { "id": "on", "type": "app-console", "options": { "control": true } },
-                    { "id": "off", "type": "app-console", "enabled": false, "options": { "control": true } } ] } } ] } ],
+                  { "id": "c", "type": "app-console", "x": 0, "y": 0, "w": 6, "h": 4, "options": { "control": false } } ] } ],
               "console": { "profiles": {{Profiles}} } }
             """);
         return new AppConsole(new ConfigStore(_path), NullLogger<AppConsole>.Instance)
@@ -82,13 +79,9 @@ public sealed class AppConsoleTests : IDisposable
         // page q has a console with sending off: page p's switch doesn't open it
         Assert.Equal(403, (await console.Act(null, "q/c", "ps", "k0", 1, default)).Status);
         Assert.False(Json(console.State(null, "q/c").Body).GetProperty("control").GetBoolean());
-        // a Smart Stack card is named by the stack and the card; a hidden card is not there at all
-        Assert.Equal(200, (await console.Act(null, "q/s:on", "ps", "k0", 1, default)).Status);
-        Assert.Equal(403, (await console.Act(null, "q/s:off", "ps", "k0", 1, default)).Status);
-        Assert.Equal(404, console.State(null, "q/s:off").Status);
         Assert.Equal(403, (await console.Act(null, null, "ps", "k0", 1, default)).Status);
         Assert.Equal(403, (await console.Act(null, "p/nope", "ps", "k0", 1, default)).Status);
-        Assert.Single(_sent);
+        Assert.Empty(_sent);
     }
 
     [Fact]

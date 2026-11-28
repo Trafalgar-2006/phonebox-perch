@@ -144,7 +144,7 @@ public sealed class ObsPermissionFixture : IAsyncDisposable
 
     public void Configure(bool pageEnabled, bool control, bool stack = false, bool obsEnabled = false)
     {
-        object widget = new { type = "obs", options = new { control } };
+        object widget = new { type = "obs-recording", options = new { control } };
         if (stack) widget = new { type = "stack", options = new { widgets = new[] { widget } } };
         var error = _config.Save(JsonSerializer.Serialize(new { obs = new { enabled = obsEnabled }, pages = new object[] {
             new { id = "home", enabled = true, widgets = new[] { new { type = "clock" } } },

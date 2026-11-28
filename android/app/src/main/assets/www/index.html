@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>PhoneBox</title>
+<title>Perch</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="controls.css">
 <link rel="stylesheet" href="appearance.css">
+<link rel="stylesheet" href="perch.css">
 </head>
 <body>
 <!-- Pages and widgets are built by main.js and widgets/*.js from the layout designed in the agent's settings page. -->
@@ -93,7 +94,7 @@
         var ver = /Chrome\/(\d+)/.exec(navigator.userAgent);
         text.textContent = 'This Android System WebView' + (ver ? ' (version ' + ver[1] + ')' : '')
           + ' is too old to run the panel. Update Android System WebView or '
-          + 'Google Chrome from Google Play (version 80 or later), then open PhoneBox again.';
+          + 'Google Chrome from Google Play (version 80 or later), then open Perch again.';
       }
       if (btn) btn.style.display = 'none';
       el.hidden = false; el.style.display = 'flex';
@@ -167,17 +168,6 @@
 </script>
 <script src="compat.js"></script>
 <script src="locale-existing.js"></script>
-<script src="locale-tr.js"></script>
-<script src="locale-ja.js"></script>
-<script src="locale-ko.js"></script>
-<script src="locale-id.js"></script>
-<script src="locale-th.js"></script>
-<script src="locale-uk.js"></script>
-<script src="locale-hi.js"></script>
-<script src="locale-cs.js"></script>
-<script src="locale-ro.js"></script>
-<script src="locale-ar.js"></script>
-<script src="locale-zh-Hant.js"></script>
 <script src="locale-zz-night.js"></script>
 <script src="i18n.js"></script>
 <script type="module" src="main.js"></script>

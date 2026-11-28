@@ -34,7 +34,7 @@ html.beat-3 .radio-eq i:nth-child(1),html.beat-2 .radio-eq i:nth-child(2),html.b
 .radio-carousel .radio-card{flex:0 0 auto;scroll-snap-align:center;width:112px;height:100%;max-height:190px;padding:10px 8px 9px;gap:7px;border-radius:16px;background:linear-gradient(180deg,rgba(24,34,48,.94),rgba(12,18,27,.97));border:1px solid rgba(255,255,255,.1);box-shadow:0 6px 16px rgba(0,0,0,.32)}
 .radio-carousel .radio-card::after{content:'';position:absolute;left:24%;right:24%;bottom:0;height:2.5px;border-radius:3px 3px 0 0;background:transparent;transition:background .2s ease,box-shadow .2s ease}
 .radio-carousel .radio-card.is-playing{border-color:#00c2d1;background:linear-gradient(180deg,rgba(14,48,62,.96),rgba(9,24,34,.98));box-shadow:0 0 0 1px rgba(0,194,209,.45),0 8px 22px rgba(0,194,209,.24)}
-.radio-carousel .radio-card.is-playing::after{background:#00e5f5;box-shadow:0 0 8px #00e5f5}
+.radio-carousel .radio-card.is-playing::after{background:#00e5f5;}
 .radio-carousel .radio-logo-box{width:64px;height:64px;border-radius:14px}
 .radio-carousel .radio-name{font-size:11px;-webkit-line-clamp:1;white-space:nowrap;text-overflow:ellipsis;display:block;width:100%}
 

@@ -130,14 +130,6 @@ test('a focus step that ended while the panel was closed counts on the day it en
   expect(await saved(page)).toEqual({ '2026-01-15': 25 });
 });
 
-test('the timer also counts when Focus history is in a Smart Stack', async ({ page }) => {
-  const p = await show(page, { inStack: true });
-  await p.play();
-  await page.clock.fastForward(MIN + 1500);
-  await expect(p.label).toHaveText('Break');
-  expect(await saved(page)).toEqual({ '2026-01-15': 1 });
-});
-
 test('tapping a day shows its minutes with a line through it, and the mark goes away again', async ({ page }) => {
   const p = await show(page, { hist: { '2026-01-14': 125, '2026-01-15': 50 } });
   const tip = p.fh.locator('.fh-tip'), guide = p.fh.locator('.fh-guide'), days = p.fh.locator('.fh-days button');
@@ -240,21 +232,6 @@ test('the weekdays are buttons a keyboard can use: Enter shows a day, Enter agai
   await expect(sun).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.press('Space');
   await expect(tip).toHaveText('Sun · 40 min');
-});
-
-test('in Arabic the weekdays stay under their points, oldest on the left, and a tap marks the day under the finger', async ({ page }) => {
-  const p = await show(page, { language: 'ar', hist: { '2026-01-09': 7 } });
-  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  const days = p.fh.locator('.fh-days button');
-  const first = await days.first().boundingBox(), last = await days.last().boundingBox();
-  expect(first.x).toBeLessThan(last.x); // the oldest day on the left, like the line
-  await expect(days.last()).toHaveClass('today');
-  await days.first().click();
-  await expect(days.first()).toHaveClass(/sel/);
-  await expect(p.fh.locator('.fh-tip')).toContainText('7');
-  const guide = await p.fh.locator('.fh-guide').boundingBox();
-  expect(guide.x).toBeGreaterThan(first.x);
-  expect(guide.x).toBeLessThan(first.x + first.width);
 });
 
 test('on a short widget the weekdays are out of sight and out of the way, but a keyboard can still pick a day', async ({ page }) => {

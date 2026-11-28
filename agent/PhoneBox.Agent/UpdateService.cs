@@ -503,65 +503,22 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         {
             // github.com's download links sometimes answer 504 while the API serves the same file fine
             log.LogInformation("download of {Name} failed ({Msg}); trying the GitHub API", name, ex.Message);
-            try { await DownloadToAsync(api, "application/octet-stream", tmp, ct); }
-            catch (Exception ex2) when (Transient(ex2, ct))
-            {
-                var token = await GhTokenAsync(ct);
-                if (token is null) throw;
-                await DownloadToAsync(api, "application/octet-stream", tmp, ct, token);
-            }
+            await DownloadToAsync(api, "application/octet-stream", tmp, ct);
         }
         File.Move(tmp, path, true);
         return path;
     }
 
-    /// <summary>
-    /// GET on api.github.com. GitHub sometimes answers anonymous requests with 503 / 504 while it serves signed-in ones;
-    /// then the request is repeated with the GitHub CLI's token, if gh is installed and signed in. The token is sent to
-    /// api.github.com only (.NET drops the Authorization header when it follows a redirect to the download host).
-    /// </summary>
-    private async Task<string> ApiStringAsync(string url, CancellationToken ct)
-    {
-        try { return await _http.GetStringAsync(url, ct); }
-        catch (Exception ex) when (Transient(ex, ct))
-        {
-            var token = await GhTokenAsync(ct);
-            if (token is null) throw;
-            log.LogInformation("GitHub API without a token failed ({Msg}); retrying with the gh CLI's token", ex.Message);
-            using var req = new HttpRequestMessage(HttpMethod.Get, url);
-            if (IsGitHubApi(url)) req.Headers.Authorization = new("Bearer", token);
-            using var res = await _http.SendAsync(req, ct);
-            res.EnsureSuccessStatusCode();
-            return await res.Content.ReadAsStringAsync(ct);
-        }
-    }
+    private Task<string> ApiStringAsync(string url, CancellationToken ct) => _http.GetStringAsync(url, ct);
 
     /// <summary>A failed request worth another route: an HTTP error or HttpClient's own timeout (not our cancellation).</summary>
     public static bool Transient(Exception ex, CancellationToken ct) =>
         ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested);
 
-    /// <summary>The only host the GitHub CLI's token is ever sent to.</summary>
-    public static bool IsGitHubApi(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && u.Host.Equals("api.github.com", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>The GitHub CLI's token (gh auth token), or null when gh is missing or not signed in.</summary>
-    private static async Task<string?> GhTokenAsync(CancellationToken ct)
-    {
-        try
-        {
-            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            cts.CancelAfter(TimeSpan.FromSeconds(10));
-            var t = (await GitHubMonitor.Gh(["auth", "token"], cts.Token)).Trim();
-            return t.Length > 0 && !t.Contains(' ') ? t : null;
-        }
-        catch (Exception) when (!ct.IsCancellationRequested) { return null; }
-    }
-
-    private async Task DownloadToAsync(string url, string? accept, string file, CancellationToken ct, string? token = null)
+    private async Task DownloadToAsync(string url, string? accept, string file, CancellationToken ct)
     {
         using var req = new HttpRequestMessage(HttpMethod.Get, url);
         if (accept is not null) { req.Headers.Accept.Clear(); req.Headers.Accept.ParseAdd(accept); }
-        if (token is not null && IsGitHubApi(url)) req.Headers.Authorization = new("Bearer", token);
         using var res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
         res.EnsureSuccessStatusCode();
         await using var src = await res.Content.ReadAsStreamAsync(ct);

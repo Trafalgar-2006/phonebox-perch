@@ -74,17 +74,6 @@ test('with Hide outside a voice channel off it stays and says so', async ({ page
   expect(await area(page, 'below')).toBe('2 / 1 / span 5 / span 12');
 });
 
-test('as a Smart Stack card it never hides (a stack has no rows to give away)', async ({ page }) => {
-  await show(page, [{ id: 's', type: 'stack', x: 0, y: 0, w: 12, h: 2, options: { interval: 0, widgets: [{ id: 'b', type: 'discord-bar', options: { control: true } }] } },
-    note('below', 0, 2, 12, 4)]);
-  const b = page.locator('.stack-item.active .w-discord-bar');
-  await expect(b.locator('.dcb-name')).toHaveText('Game night');
-  expect(await post(page, '/discord/leave')).toBe(200);
-  await page.waitForTimeout(4500);
-  await expect(b).toBeVisible();
-  await expect(b.locator('.empty')).toBeVisible();
-});
-
 test('in the settings live preview it never hides', async ({ page }) => {
   const widgets = [bar('b', 0, 0, 12, 1), note('below', 0, 1, 12, 5)];
   await show(page, widgets);

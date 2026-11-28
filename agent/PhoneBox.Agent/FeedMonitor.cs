@@ -164,6 +164,7 @@ public sealed class FeedMonitor(ConfigStore config, ILogger<FeedMonitor> log) : 
     /// </summary>
     private static void OpenInBrowser(Uri uri)
     {
+        if (SideEffects.Blocked) return; // the tests run this build (see SideEffects)
         var psi = BrowserStart(uri, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS());
         var p = Process.Start(psi) ?? throw new InvalidOperationException("the browser launcher did not start");
         if (!OperatingSystem.IsWindows() && !OperatingSystem.IsMacOS()) { p.Dispose(); return; }

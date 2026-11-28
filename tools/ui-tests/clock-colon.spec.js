@@ -35,11 +35,11 @@ test('the colon is dimmed on odd seconds and bright on even ones', async ({ page
   const colon = await mountClock(page, '2026-01-01T12:15:00Z'); // second 0
   const opacity = () => colon.evaluate((el) => Number(getComputedStyle(el).opacity));
   const at = async (iso) => { await page.clock.setFixedTime(new Date(iso)); await page.evaluate(() => window.tickClock()); };
-  expect(await opacity()).toBeCloseTo(0.55, 2);
+  expect(await opacity()).toBeCloseTo(0.4, 2);
   await at('2026-01-01T12:15:01Z');
-  expect(await opacity()).toBeCloseTo(0.2, 2);
+  expect(await opacity()).toBeCloseTo(0.14, 2);
   await at('2026-01-01T12:15:02Z');
-  expect(await opacity()).toBeCloseTo(0.55, 2);
+  expect(await opacity()).toBeCloseTo(0.4, 2);
   await at('2026-01-01T12:15:59Z');
-  expect(await opacity()).toBeCloseTo(0.2, 2);
+  expect(await opacity()).toBeCloseTo(0.14, 2);
 });

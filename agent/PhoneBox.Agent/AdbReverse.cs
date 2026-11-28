@@ -76,9 +76,7 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-#if WINDOWS
         Microsoft.Win32.SystemEvents.SessionEnding += (_, _) => MarkSessionEnding();
-#endif
         // rounds end on their own token too: a stop cancels the one that is running, so the rule can come off before
         // the agent's port closes instead of after it (RemoveBeforeThePortCloses)
         using var rounds = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -1017,6 +1015,8 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
     public static string? FindAdb(string? configured)
     {
         if (!string.IsNullOrEmpty(configured) && File.Exists(configured)) return configured;
+        // the tests run this build: they only ever reach the fake adb they configure, never a real one (see SideEffects)
+        if (SideEffects.Blocked) return null;
         var candidates = new List<string>();
         if (!OperatingSystem.IsWindows())
         {

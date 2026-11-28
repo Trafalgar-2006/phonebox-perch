@@ -170,16 +170,11 @@ public sealed class AppConsole(ConfigStore config, ILogger<AppConsole> log)
 
     private static nint ForegroundNow()
     {
-#if WINDOWS
         return GetForegroundWindow();
-#else
-        return 0;
-#endif
     }
 
     internal static FocusedApp? FocusedNow()
     {
-#if WINDOWS
         var hwnd = GetForegroundWindow();
         if (hwnd == 0) return null;
         GetWindowThreadProcessId(hwnd, out var pid);
@@ -191,12 +186,8 @@ public sealed class AppConsole(ConfigStore config, ILogger<AppConsole> log)
         }
         catch (ArgumentException) { return null; } // gone
         catch (InvalidOperationException) { return null; }
-#else
-        return null;
-#endif
     }
 
-#if WINDOWS
     /// <summary>True when the process runs elevated, or when its token can't even be read (which is how an elevated one looks from here).</summary>
     private static bool Elevated(uint pid)
     {
@@ -217,5 +208,4 @@ public sealed class AppConsole(ConfigStore config, ILogger<AppConsole> log)
     [DllImport("advapi32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool OpenProcessToken(nint process, uint access, out nint token);
     [DllImport("advapi32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetTokenInformation(nint token, int infoClass, out int info, int length, out int returned);
     [DllImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool CloseHandle(nint handle);
-#endif
 }

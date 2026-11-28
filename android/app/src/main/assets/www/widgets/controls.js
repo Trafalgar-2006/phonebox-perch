@@ -73,7 +73,7 @@ async function micsOn() {
   let r;
   try { r = await deckCommand('mics-on'); }
   catch (e) { if (!e.result?.mics) throw e; r = e.result; }
-  const text = r.mics === 'unmuted' ? tp('Microphones unmuted') : r.mics === 'none' ? tp('No microphone muted by PhoneBox to unmute')
+  const text = r.mics === 'unmuted' ? tp('Microphones unmuted') : r.mics === 'none' ? tp('No microphone muted by Perch to unmute')
     : tp('A microphone could not be unmuted');
   toast(text, r.ok ? 'ok' : 'err', '', 4);
 }
@@ -831,17 +831,20 @@ W.trackpad = {
     const holdDuration = Math.max(100, Number(o.holdDuration) || 350);
     const scrollBar = o.scrollBar || 'right';
     const scrollBarWidth = Math.max(16, Number(o.scrollBarWidth) || 36);
+    const onWindows = () => D.state?.os === 'windows';
     // A different feel for each thing the pad does: a tick for a click, two for a right click, a firmer press when a
     // drag starts, a longer one when a gesture fires, and a light tick for every notch of a scroll. "Haptic feedback"
     // sets how strong they are (or turns them off) and "Tick while scrolling" turns the scroll ticks on (off by default).
-    // They go through the panel's buzz(), so night mode and the display's vibration switch silence them too. The gestures
-    // vibrate only for a Mac: the agent ignores them on any other computer, where a vibration would suggest something happened.
+    // They go through the panel's buzz(), so night mode and the display's vibration switch silence them too. Swipes and
+    // taps of three or four fingers vibrate for a Mac or Windows, which follow their own touchpad settings; a spread or
+    // pinch of four fingers only for a Mac. Elsewhere the agent ignores them, where a vibration would suggest something happened.
     const strength = o.haptics === 'off' ? 0 : ({ light: 0.6, strong: 1.8 }[o.haptics] ?? 1);
     const scrollTicks = o.scrollHaptics === true;
     const patterns = { click: '0,14', rightClick: '0,14,70,14', drag: '0,30', swipe: '0,20,45,20', spread: '0,45', pinch: '0,45', scroll: '0,8' };
     const feel = (kind) => {
       if (!strength || (kind === 'scroll' && !scrollTicks) || !patterns[kind]) return;
-      if ((kind === 'swipe' || kind === 'spread' || kind === 'pinch') && D.state?.os !== 'macos') return;
+      if (kind === 'swipe' && D.state?.os !== 'macos' && !onWindows()) return;
+      if ((kind === 'spread' || kind === 'pinch') && D.state?.os !== 'macos') return;
       // only the vibrations get weaker or stronger, not the pauses between them
       const pattern = patterns[kind].split(',').map((ms, i) => (i % 2 ? Math.max(4, Math.round(Number(ms) * strength)) : Number(ms))).join(',');
       buzz(pattern);
@@ -902,6 +905,8 @@ W.trackpad = {
     connectWs();
 
     function send(msg) {
+      // a click can move the computer's caret: the Dictation widget's keyboard starts afresh from there
+      if (msg.type === 'click' || msg.type === 'rightClick' || msg.type === 'mousedown') document.dispatchEvent(new Event('pb:pointer'));
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify(msg));
       } else if (bridge && typeof bridge.trackpad === 'function') {
@@ -1065,8 +1070,42 @@ W.trackpad = {
     }
     let scrollAxis = null, cumScrollX = 0, cumScrollY = 0;
 
-    // Three or more fingers make a gesture, as on a Mac's trackpad: a swipe (3 or 4 fingers) or, with 4 or more, a spread
-    // or pinch. The agent decides what it does from the Mac's own Trackpad settings and ignores it on other computers.
+    // Two fingers spreading or pinching zoom on Windows (Ctrl + the wheel, as its touchpad does), told apart from a scroll
+    // early in the touch by their distance changing more than their middle moves
+    let zoomAt = null;
+    function pinchZoom() {
+      const two = touches();
+      if (two.length !== 2) return false;
+      const [a, b] = two;
+      const d = Math.hypot(a.lastX - b.lastX, a.lastY - b.lastY);
+      if (zoomAt === null) {
+        const change = Math.abs(d - Math.hypot(a.baseX - b.baseX, a.baseY - b.baseY));
+        const middle = Math.hypot((a.lastX - a.baseX + b.lastX - b.baseX) / 2, (a.lastY - a.baseY + b.lastY - b.baseY) / 2);
+        if (cumScrollX + cumScrollY > 120 || change < 30 || change < middle * 1.5) return false;
+        zoomAt = d;
+        moved = true;
+        scrollSamples.length = 0; // a zoom never coasts on as a scroll
+      }
+      const steps = Math.trunc((d - zoomAt) / 40);
+      if (steps) { zoomAt += steps * 40; send({ type: 'zoom', delta: steps * 120 }); }
+      return true;
+    }
+
+    // After a swipe the fingers can slide on: a step for every 30 px more, the other way when they turn back. The agent
+    // acts on the steps only where the touchpad keeps changing something (the volume on Windows) and ignores them otherwise.
+    let slide = null;
+    function slideOn() {
+      if (touches().length !== slide.n) return;
+      const g = gestureShape();
+      const along = slide.axis === 'x' ? g.cx - slide.x : g.cy - slide.y;
+      if (Math.abs(along) < 30) return;
+      slide.x = g.cx; slide.y = g.cy;
+      const dir = slide.axis === 'x' ? (along < 0 ? 'left' : 'right') : (along < 0 ? 'up' : 'down');
+      send({ type: slide.type.slice(0, 6) + dir, delta: ++slide.step });
+    }
+
+    // Three or more fingers make a gesture, as on a laptop's touchpad: a swipe or tap (3 or 4 fingers) or, with 4 or more, a
+    // spread or pinch. The agent decides what it does from the computer's own touchpad settings (a Mac's or Windows').
     let gestureBase = null, gestureFired = false, gestureCheckScheduled = false, gestureQuietTimer = null;
     const touches = () => [...activePointers.values()].filter((p) => !p.isBar);
     function gestureShape() {
@@ -1122,6 +1161,7 @@ W.trackpad = {
       moved = true;
       send({ type });
       feel(type.startsWith('swipe') ? 'swipe' : type);
+      if (type.startsWith('swipe')) slide = { type, n: g.n, x: g.cx, y: g.cy, axis: /left|right/.test(type) ? 'x' : 'y', step: 0 };
     }
 
     pad.addEventListener('pointerdown', (e) => {
@@ -1152,6 +1192,7 @@ W.trackpad = {
         scrollAxis = null;
         cumScrollX = 0;
         cumScrollY = 0;
+        zoomAt = null;
         if (activePointers.size >= 3) scrollSamples.length = 0;
       }
       if (isBar && pendingTapTimer) flushPendingTap();
@@ -1195,8 +1236,8 @@ W.trackpad = {
       if (!pt) return;
       const rawDx = e.clientX - pt.lastX, rawDy = e.clientY - pt.lastY;
       pt.lastX = e.clientX; pt.lastY = e.clientY;
-      // after a gesture fires, the fingers still down do nothing until all of them lift (no scroll, no pointer)
-      if (gestureFired) return;
+      // after a gesture fires, the fingers still down only slide it on until all of them lift (no scroll, no pointer)
+      if (gestureFired) { if (slide) slideOn(); return; }
 
       if (pt.isBar) {
         const factor = natural ? 1 : -1;
@@ -1281,6 +1322,7 @@ W.trackpad = {
           isDragging = false;
           send({ type: 'mouseup' });
         }
+        if (onWindows() && pinchZoom()) return;
         const factorY = natural ? 1 : -1;
         const factorX = natural ? -1 : 1;
         // Two pointers concurrently fire pointermove; scale by 5 so total 2-finger sensitivity matches 1-finger scrollbar
@@ -1375,6 +1417,12 @@ W.trackpad = {
           send({ type: 'rightClick' });
           feel('rightClick');
           tapFired = true;
+        } else if (maxActivePointers >= 3 && duration < 400) {
+          // three or four fingers tapping: search, the notification center... as the computer's touchpad is set
+          flushMove();
+          send({ type: 'tap' + Math.min(maxActivePointers, 4) });
+          feel('swipe');
+          tapFired = true;
         }
       }
       activePointers.delete(e.pointerId);
@@ -1383,11 +1431,12 @@ W.trackpad = {
         scrollAxis = null;
         cumScrollX = 0;
         cumScrollY = 0;
+        zoomAt = null;
       }
       if (activePointers.size === 0) {
         const shouldCoast = !sequenceCancelled && e.type !== 'pointercancel' && !gestureFired && maxActivePointers === 2 && moved;
         maxActivePointers = 0; moved = false; tapFired = false; sequenceCancelled = false;
-        gestureFired = false; gestureBase = null; scrollSince = 0;
+        gestureFired = false; gestureBase = null; scrollSince = 0; slide = null;
         if (scrollBarEl) scrollBarEl.classList.remove('is-scrolling');
         flushMove(); flushScroll();
         if (shouldCoast) startInertia();

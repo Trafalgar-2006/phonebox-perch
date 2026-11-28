@@ -1,8 +1,6 @@
 using System.Diagnostics;
 using System.Text;
-#if WINDOWS
 using System.Windows.Forms;
-#endif
 
 namespace PhoneBox.Agent;
 
@@ -36,10 +34,10 @@ public static class Clipboard
     public static void SetText(string text, bool sensitive = false)
     {
         if (TestBackend is { } t) t.Set(text, sensitive);
+        else if (SideEffects.Blocked) return; // the tests run this build (see SideEffects)
         else Write(text, sensitive);
     }
 
-#if WINDOWS
     // Formats that Windows' clipboard history (Win+V), the cloud clipboard and clipboard managers look for before they keep a copy
     private static readonly string[] SensitiveFormats =
         ["ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"];
@@ -84,65 +82,4 @@ public static class Clipboard
         if (failure is not null) throw new InvalidOperationException("the clipboard is not available: " + failure.GetType().Name, failure);
         return result;
     }
-#else
-    private static bool Wayland => Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is { Length: > 0 };
-
-    private const string Missing = "the clipboard needs pbcopy / pbpaste (macOS), wl-clipboard (Wayland) or xclip / xsel (X11)";
-
-    private static string? Read()
-    {
-        // pbpaste exits 0 even for an empty clipboard, so null from it means it did not run or finish: an error, not "empty".
-        // xclip, xsel and wl-paste exit non-zero when the clipboard holds nothing as text (an empty clipboard, a picture),
-        // which cannot be told apart from a failure here; that is "no text", as on Windows.
-        if (OperatingSystem.IsMacOS()) return Sh.Run("pbpaste") ?? throw new InvalidOperationException("pbpaste failed");
-        if (Wayland && Sh.Which("wl-paste") is not null) return Sh.Run("wl-paste", "--no-newline") ?? "";
-        if (Sh.Which("xclip") is not null) return Sh.Run("xclip", "-selection", "clipboard", "-out") ?? "";
-        if (Sh.Which("xsel") is not null) return Sh.Run("xsel", "--clipboard", "--output") ?? "";
-        if (Sh.Which("wl-paste") is not null) return Sh.Run("wl-paste", "--no-newline") ?? "";
-        throw new InvalidOperationException(Missing);
-    }
-
-    private static void Write(string text, bool sensitive)
-    {
-        // no flag to set here: on a Mac a note in the docs is all there is (Universal Clipboard may sync it)
-        if (OperatingSystem.IsMacOS()) Pipe("pbcopy", text);
-        else if (Wayland && Sh.Which("wl-copy") is not null) Pipe("wl-copy", text);
-        else if (Sh.Which("xclip") is not null) Pipe("xclip", text, "-selection", "clipboard", "-in");
-        else if (Sh.Which("xsel") is not null) Pipe("xsel", text, "--clipboard", "--input");
-        else if (Sh.Which("wl-copy") is not null) Pipe("wl-copy", text);
-        else throw new InvalidOperationException(Missing);
-    }
-
-    /// <summary>
-    /// Feeds the text to a tool's standard input. Its output is not captured: xclip and wl-copy stay running in the
-    /// background to serve the clipboard, and would keep a captured pipe open until the timeout.
-    /// </summary>
-    private static void Pipe(string tool, string text, params string[] args)
-    {
-        var psi = new ProcessStartInfo(Sh.Which(tool) ?? throw new InvalidOperationException(Missing))
-        {
-            UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
-            StandardInputEncoding = new UTF8Encoding(false), WorkingDirectory = AppPaths.NeutralCwd,
-        };
-        foreach (var a in args) psi.ArgumentList.Add(a);
-        using var process = Process.Start(psi) ?? throw new IOException("Could not start " + tool);
-        // the write has the same deadline as the tool: one that stops reading would block it once the pipe is full
-        var feed = Task.Run(() =>
-        {
-            try
-            {
-                process.StandardInput.Write(text);
-                process.StandardInput.Close();
-            }
-            catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException) { /* the tool quit early (or was killed); its exit code says why */ }
-        });
-        var deadline = DateTime.UtcNow.AddSeconds(3);
-        if (!feed.Wait(TimeSpan.FromSeconds(3)) || !process.WaitForExit(Math.Max(1, (int)(deadline - DateTime.UtcNow).TotalMilliseconds)))
-        {
-            try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
-            throw new TimeoutException(tool + " did not finish");
-        }
-        if (process.ExitCode != 0) throw new InvalidOperationException(tool + " failed");
-    }
-#endif
 }

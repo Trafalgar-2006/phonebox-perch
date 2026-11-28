@@ -225,20 +225,6 @@ const HTML_PAGES = [{ id: 'music', title: 'Music', icon: '', enabled: true, widg
   { id: 'h', type: 'html', x: 6, y: 0, w: 6, h: 6, options: { html: '<script>addEventListener("message",function(e){var d=e.data;if(d&&d.phonebox==="data"&&d.kind==="state")parent.postMessage({probe:JSON.stringify(d.value&&d.value.media)},"*")})</script>' } },
 ] }];
 
-test('a Custom HTML widget never gets the phone\'s song: its frame sees the agent\'s media only', async ({ page }) => {
-  await page.addInitScript(() => { window.__probes = []; addEventListener('message', (e) => { if (e.data && 'probe' in e.data) window.__probes.push(e.data.probe); }); });
-  await open(page, song(), HTML_PAGES);
-  await frame(page, null);
-  await expect(page.locator('.m-title').first()).toHaveText('Phone song'); // the Now playing widget shows it
-  await phoneSays(page, song({ title: 'Another phone song' }));
-  await frame(page, mac({ playing: false }));
-  await expect.poll(() => page.evaluate(() => window.__probes.length)).toBeGreaterThan(1);
-  await page.clock.runFor(500);
-  const probes = await page.evaluate(() => window.__probes);
-  expect(probes.some((p) => p.includes('song') && p.includes('Mac song')), 'the agent\'s own media does reach the frame').toBe(true);
-  expect(probes.filter((p) => p.includes('Phone song') || p.includes('Another phone song') || p.includes('Phone artist'))).toEqual([]);
-});
-
 test('with the switch off the page is left alone: a null from the phone changes nothing and an old agent sample is not taken for a new one', async ({ page }) => {
   await open(page, null);
   await frame(page, mac());

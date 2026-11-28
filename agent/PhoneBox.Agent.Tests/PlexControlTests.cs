@@ -950,15 +950,6 @@ public sealed class PlexControlTests
     }
 
     [Fact]
-    public async Task AnEnabledSmartStackChildCountsAsAPlexWidget()
-    {
-        var pages = """[{"id":"p1","title":"P","enabled":true,"widgets":[{"id":"s","type":"stack","x":0,"y":0,"w":4,"h":4,"options":{"widgets":[{"id":"c1","type":"plex-queue"}]}}]}]""";
-        using var fixture = new Fixture(pages: pages);
-        using var plex = fixture.Create();
-        Assert.True((await plex.Snapshot(default))["connected"]!.GetValue<bool>());
-    }
-
-    [Fact]
     public async Task HidingThePageStopsTheRequestsOnTheNextPoll()
     {
         using var fixture = new Fixture();

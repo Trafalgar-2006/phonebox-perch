@@ -31,7 +31,7 @@ async function saveWithFailedRequest(page, status) {
 
 test('a hook button asks to save first while the settings have unsaved changes', async ({ page }) => {
   await page.goto('/settings/#general');
-  const wsl = page.locator('[data-bind="cursor.watchWsl"]');
+  const wsl = page.locator('[data-bind="claude.watchWsl"]');
   await expect(wsl).toBeAttached();
   await wsl.evaluate(input => { input.checked = !input.checked; input.dispatchEvent(new Event('change', { bubbles: true })); });
   await expect(page.locator('#save')).toBeEnabled();
@@ -42,7 +42,7 @@ test('a hook button asks to save first while the settings have unsaved changes',
       return original(url, options);
     };
     try {
-      for (const name of ['cursor', 'claude', 'codex']) await document.getElementById(`${name}HookBtn`).onclick();
+      for (const name of ['claude']) await document.getElementById(`${name}HookBtn`).onclick();
     } finally { window.fetch = original; }
     return requests;
   });
@@ -91,7 +91,8 @@ test('a partial settings load and repeated Revert leave the form clean', async (
   expect({ initialClean, revertedClean },
     `CONTROL: theme changed and reverted. EXPECTED: clean on load and revert | ACTUAL: load=${initialClean}, revert=${revertedClean}`)
     .toEqual({ initialClean: true, revertedClean: true });
-  await page.locator('#displayLangSel').selectOption('tr');
+  // English is the only language now: the hidden picker still takes a change, which Revert must undo
+  await page.locator('#displayLangSel').evaluate((el) => { el.value = 'auto'; el.dispatchEvent(new Event('change', { bubbles: true })); });
   await expect(save).toBeEnabled();
   await page.locator('#revert').click();
   await expect(page.locator('#displayLangSel')).toHaveValue('en');
@@ -171,22 +172,3 @@ test('a widget option that needs another is shown only while that one is on', as
   await expect(ticks).toBeVisible();
 });
 
-// The Smart Stack's own settings for a card draw the same groups and hide the same options as the widget's.
-test('the settings of a Trackpad inside a Smart Stack have its groups and hide the scroll tick with haptics off', async ({ page }) => {
-  await page.goto('/settings/#pages');
-  await page.waitForFunction(() => cfg && cfg.pages);
-  await page.evaluate(() => {
-    const p = curPage();
-    p.widgets.push({ id: 'stack-test', type: 'stack', x: 0, y: 0, w: 6, h: 6, options: { widgets: [{ type: 'trackpad', options: { control: true, haptics: 'off' } }] } });
-    selWidget = p.widgets.length - 1;
-    activeStackSubIdx = 0;
-    renderInspector();
-  });
-  const config = page.locator('#inspector .stack-sub-config');
-  await expect(config.locator('h4.opt-section')).toHaveText(['Pointer', 'Scrolling', 'Haptics']);
-  await expect(config.getByText('Drag hold duration (ms)')).toBeVisible();
-  await config.locator('label.check', { hasText: 'Double-tap to drag' }).locator('input[type="checkbox"]').check();
-  await expect(config.getByText('Double-tap interval (ms)')).toBeVisible();
-  await expect(config.getByText('Haptic feedback')).toBeVisible();
-  await expect(config.getByText('Tick while scrolling')).toHaveCount(0);
-});

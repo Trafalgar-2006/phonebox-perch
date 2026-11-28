@@ -1,6 +1,4 @@
-#if WINDOWS
 using System.Drawing.Imaging;
-#endif
 
 namespace PhoneBox.Agent;
 
@@ -63,7 +61,6 @@ internal static class ShortcutIcons
     {
         var path = ResolvePath(sc.Cmd);
         if (path is null) return null;
-#if WINDOWS
         try
         {
             using var ico = System.Drawing.Icon.ExtractAssociatedIcon(path);
@@ -74,12 +71,6 @@ internal static class ShortcutIcons
             return ms.ToArray();
         }
         catch { return null; }
-#else
-        var name = Path.GetFileNameWithoutExtension(path);
-        // UnixProc.Icon only recognises a macOS bundle when the path contains ".app/"; a bare "X.app" has nothing after it.
-        var probe = path.EndsWith(".app", StringComparison.OrdinalIgnoreCase) ? path + "/" : path;
-        return UnixProc.Icon(name, probe);
-#endif
     }
 
     /// <summary>
@@ -105,7 +96,6 @@ internal static class ShortcutIcons
         if (!LooksLikeFilePath(cmd)) return null;
         cmd = cmd.Trim().Trim('"');
         if (cmd.StartsWith("~")) cmd = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + cmd[1..];
-#if WINDOWS
         if (Path.IsPathRooted(cmd)) return IsResolvedProgram(cmd) ? cmd : null;
         var name = cmd.Contains('.') ? cmd : cmd + ".exe";
         var dirs = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
@@ -118,14 +108,8 @@ internal static class ShortcutIcons
             if (IsResolvedProgram(full)) return full;
         }
         return null;
-#else
-        if (cmd.EndsWith(".app", StringComparison.OrdinalIgnoreCase) || cmd.Contains('/'))
-            return IsResolvedProgram(cmd) ? cmd : null;
-        return Sh.Which(cmd); // a bare command name: resolve it through PATH, like the shell would
-#endif
     }
 
-#if WINDOWS
     /// <summary>
     /// A real executable with its own icon resource. An App Execution Alias (the stub Windows Apps installs in
     /// WindowsApps\ for a packaged app, e.g. wt.exe, ms-teams.exe) is a reparse point, not a real PE file: Windows
@@ -136,8 +120,4 @@ internal static class ShortcutIcons
         try { return File.Exists(path) && !File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint); }
         catch { return false; }
     }
-#else
-    private static bool IsResolvedProgram(string path) =>
-        path.EndsWith(".app", StringComparison.OrdinalIgnoreCase) ? Directory.Exists(path) : File.Exists(path);
-#endif
 }

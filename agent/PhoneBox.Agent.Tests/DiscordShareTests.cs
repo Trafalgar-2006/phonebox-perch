@@ -60,8 +60,6 @@ public sealed class DiscordShareTests : IDisposable
 
     [Theory]
     [InlineData("config.default.json")]
-    [InlineData("config.default.linux.json")]
-    [InlineData("config.default.macos.json")]
     public void Screen_share_is_off_in_every_default_file(string name)
     {
         using var stream = typeof(DiscordMonitor).Assembly.GetManifestResourceStream(name);

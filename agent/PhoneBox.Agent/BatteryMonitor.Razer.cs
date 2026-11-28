@@ -313,7 +313,6 @@ public sealed partial class BatteryMonitor
             || (candidate.Charging == true && existing.Charging != true)
             || (candidate.Charging == existing.Charging && candidate.Level > existing.Level);
 
-#if WINDOWS
     private static readonly Guid HidInterfaceGuid = new("4D1E55B2-F16F-11CF-88CB-001111000030");
     // Synapse 4 runs as RazerAppEngine; Synapse 3 runs as Razer Synapse 3 / Razer Synapse Service.
     private static readonly string[] SynapseProcessNames =
@@ -660,5 +659,4 @@ public sealed partial class BatteryMonitor
     [DllImport("hid.dll", SetLastError = true)] private static extern int HidP_GetCaps(IntPtr pp, out HIDP_CAPS caps);
     [DllImport("hid.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.U1)] private static extern bool HidD_SetFeature(SafeFileHandle handle, byte[] buf, uint len);
     [DllImport("hid.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.U1)] private static extern bool HidD_GetFeature(SafeFileHandle handle, byte[] buf, uint len);
-#endif
 }

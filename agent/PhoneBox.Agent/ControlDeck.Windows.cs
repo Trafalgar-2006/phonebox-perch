@@ -1,4 +1,3 @@
-#if WINDOWS
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -131,6 +130,8 @@ internal sealed partial class WindowsDeckNative
     [DllImport("advapi32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool CloseServiceHandle(nint handle);
     private static Task<ToolProcess.Result> Run(string exe, string[] args, CancellationToken ct)
     {
+        // the tests run this build: only reads (powercfg /list) run while SideEffects.Blocked is on
+        if (SideEffects.Blocked && !(exe == "powercfg.exe" && args is ["/list"])) return Task.FromResult(new ToolProcess.Result(0, "", ""));
         var start = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), exe));
         foreach (var arg in args) start.ArgumentList.Add(arg);
         return ToolProcess.RunAsync(start, TimeSpan.FromSeconds(5), ct);
@@ -227,14 +228,22 @@ internal sealed partial class WindowsDeckNative
     [DllImport("dxva2.dll", CharSet = CharSet.Unicode)] private static extern bool GetPhysicalMonitorsFromHMONITOR(nint h, uint count, [Out] PhysicalMonitor[] monitors);
     [DllImport("dxva2.dll")] private static extern bool DestroyPhysicalMonitors(uint count, PhysicalMonitor[] monitors);
     [DllImport("dxva2.dll")] private static extern bool GetMonitorBrightness(nint h, out uint min, out uint current, out uint max);
-    [DllImport("dxva2.dll")] private static extern bool SetMonitorBrightness(nint h, uint brightness);
+    // the tests run this build: nothing here changes the computer while SideEffects.Blocked is on
+    [DllImport("dxva2.dll", EntryPoint = "SetMonitorBrightness")] private static extern bool SetMonitorBrightnessNative(nint h, uint brightness);
+    private static bool SetMonitorBrightness(nint h, uint brightness) => SideEffects.Blocked || SetMonitorBrightnessNative(h, brightness);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool EnumDisplaySettingsEx(string name, int mode, ref DisplayMode settings, uint flags);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int ChangeDisplaySettingsEx(string name, ref DisplayMode settings, nint window, uint flags, nint parameter);
-    [DllImport("user32.dll")] private static extern bool ShowWindow(nint h, int mode);
-    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint h);
+    [DllImport("user32.dll", EntryPoint = "ChangeDisplaySettingsExW", CharSet = CharSet.Unicode)] private static extern int ChangeDisplaySettingsExNative(string name, ref DisplayMode settings, nint window, uint flags, nint parameter);
+    private static int ChangeDisplaySettingsEx(string name, ref DisplayMode settings, nint window, uint flags, nint parameter) =>
+        SideEffects.Blocked ? 0 : ChangeDisplaySettingsExNative(name, ref settings, window, flags, parameter);
+    [DllImport("user32.dll", EntryPoint = "ShowWindow")] private static extern bool ShowWindowNative(nint h, int mode);
+    private static bool ShowWindow(nint h, int mode) => SideEffects.Blocked || ShowWindowNative(h, mode);
+    [DllImport("user32.dll", EntryPoint = "SetForegroundWindow")] private static extern bool SetForegroundWindowNative(nint h);
+    private static bool SetForegroundWindow(nint h) => SideEffects.Blocked || SetForegroundWindowNative(h);
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsIconic(nint h);
-    [DllImport("user32.dll")] private static extern bool SetWindowPos(nint h, nint after, int x, int y, int width, int height, uint flags);
-    [DllImport("powrprof.dll", SetLastError = true)] private static extern bool SetSuspendState(bool hibernate, bool force, bool disableWake);
+    [DllImport("user32.dll", EntryPoint = "SetWindowPos")] private static extern bool SetWindowPosNative(nint h, nint after, int x, int y, int width, int height, uint flags);
+    private static bool SetWindowPos(nint h, nint after, int x, int y, int width, int height, uint flags) =>
+        SideEffects.Blocked || SetWindowPosNative(h, after, x, y, width, height, flags);
+    [DllImport("powrprof.dll", EntryPoint = "SetSuspendState", SetLastError = true)] private static extern bool SetSuspendStateNative(bool hibernate, bool force, bool disableWake);
+    private static bool SetSuspendState(bool hibernate, bool force, bool disableWake) => SideEffects.Blocked || SetSuspendStateNative(hibernate, force, disableWake);
 }
-#endif

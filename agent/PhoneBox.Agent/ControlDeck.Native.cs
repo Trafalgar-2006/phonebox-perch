@@ -1,4 +1,3 @@
-#if WINDOWS
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
 using NAudio.Wave;
@@ -156,6 +155,7 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
     private static extern bool QueryFullProcessImageName(IntPtr process, int flags, [Out] char[] fileName, ref uint size);
     public bool Device(string id, int? volume, bool? muted, int? channel = null)
     {
+        if (SideEffects.Blocked) return false; // the tests run this build (see SideEffects)
         lock (_gate)
         {
             using var en = new MMDeviceEnumerator();
@@ -177,6 +177,7 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
     }
     public bool Session(string id, int? volume, bool? muted)
     {
+        if (SideEffects.Blocked) return false;
         lock (_gate)
         {
             if (volume is < 0 or > 100) return false;
@@ -200,6 +201,7 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
     }
     public bool DefaultDevice(string id, int? role = null)
     {
+        if (SideEffects.Blocked) return false;
         if (!Audio().Devices.Any(d => d.Id == id)) return false;
         var policy = (IPolicyConfig)new PolicyConfig();
         try
@@ -244,6 +246,7 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
     }
     public async Task<(bool Ok, bool WasPlaying)> MediaActionWithState(string id, string action, long value, CancellationToken ct)
     {
+        if (SideEffects.Blocked) return (false, false);
         _media ??= await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
         var cur = _media.GetCurrentSession();
         var s = (cur?.SourceAppUserModelId == id ? cur : null) ?? _media.GetSessions().FirstOrDefault(x => x.SourceAppUserModelId == id);
@@ -270,6 +273,7 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
 
     public async Task<bool> PauseCurrentMedia(CancellationToken ct)
     {
+        if (SideEffects.Blocked) return false;
         ct.ThrowIfCancellationRequested();
         if (mediaMonitor is not null) return await mediaMonitor.PauseAsync();
         _media ??= await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
@@ -282,6 +286,7 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
 
     public void Play(string id, string file, string? device, int volume)
     {
+        if (SideEffects.Blocked) return ;
         StopSound(id);
         if (!string.IsNullOrWhiteSpace(device))
         {
@@ -379,6 +384,7 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
         .Select(i => new DeckItem(i.ToString(), MidiOut.DeviceInfo(i).ProductName, "midi")).ToArray();
     public void Midi(int port, string message, int value)
     {
+        if (SideEffects.Blocked) return ;
         if (port < 0 || port >= MidiOut.NumberOfDevices) throw new ArgumentOutOfRangeException(nameof(port));
         using var output = new MidiOut(port);
         var packed = DeckMidi.Parse(message, value);
@@ -431,4 +437,3 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
         [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string id, int role);
     }
 }
-#endif

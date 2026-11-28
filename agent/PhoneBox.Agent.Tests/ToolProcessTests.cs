@@ -2,6 +2,9 @@ using System.Diagnostics;
 using PhoneBox.Agent;
 using Xunit;
 
+// Starts real processes against a deadline: run apart from other collections, so a busy two-core runner cannot
+// push a child's start past it (see ShTests).
+[Collection("Process deadline")]
 public sealed class ToolProcessTests
 {
     private static ProcessStartInfo Shell(string windows, string unix)
@@ -39,48 +42,6 @@ public sealed class ToolProcessTests
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ToolProcess.RunAsync(Shell("Start-Sleep 60", "sleep 60"), TimeSpan.FromSeconds(10), ct.Token));
         }
         finally { File.Delete(marker); }
-    }
-    [Fact]
-    public async Task CancellingGitHubRefreshReapsTheCli()
-    {
-        var marker = Path.Combine(Path.GetTempPath(), "pb-gh-process-" + Guid.NewGuid());
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(8));
-        var start = Shell(
-            $"[IO.File]::WriteAllText('{marker}', [string]$PID); Start-Sleep -Seconds 60",
-            $"echo $$ > '{marker}'; exec sleep 60");
-        start.UseShellExecute = false;
-        start.RedirectStandardOutput = start.RedirectStandardError = true;
-        int pid = 0;
-        try
-        {
-            var refresh = GitHubMonitor.RunGh(start, cancellation.Token);
-            while (pid == 0)
-            {
-                // the child may still be writing it (PowerShell holds the file without sharing): try again then
-                if (File.Exists(marker))
-                    try { int.TryParse((await File.ReadAllTextAsync(marker, cancellation.Token)).Trim(), out pid); }
-                    catch (IOException) { }
-                if (pid == 0) await Task.Delay(20, cancellation.Token);
-            }
-            cancellation.Cancel();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => refresh);
-            Assert.False(IsAlive(pid), "GitHub CLI survived cancellation");
-        }
-        finally
-        {
-            if (pid > 0 && IsAlive(pid))
-            {
-                try { using var child = Process.GetProcessById(pid); child.Kill(entireProcessTree: true); }
-                catch (ArgumentException) { }
-            }
-            try { File.Delete(marker); } catch (IOException) { }
-        }
-
-        static bool IsAlive(int id)
-        {
-            try { using var process = Process.GetProcessById(id); return !process.HasExited; }
-            catch (ArgumentException) { return false; }
-        }
     }
 
 }

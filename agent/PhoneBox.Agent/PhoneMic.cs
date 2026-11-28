@@ -46,11 +46,7 @@ public sealed class PhoneMic : BackgroundService
 
     private static Func<string, int, PcmJitterBuffer, IPcmOutput>? DefaultOutput()
     {
-#if WINDOWS
         return (name, latency, buffer) => new WasapiPcmOutput(name, latency, buffer);
-#else
-        return null;
-#endif
     }
 
     // ------------------------------------------------------------ state for the phone and the settings page
@@ -375,6 +371,7 @@ public sealed class PhoneMic : BackgroundService
 
     private Process StartServer(string adb, string serial, int scid, string source)
     {
+        if (SideEffects.Blocked) throw new IOException("tests start no adb"); // see SideEffects
         var psi = new ProcessStartInfo(adb)
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,

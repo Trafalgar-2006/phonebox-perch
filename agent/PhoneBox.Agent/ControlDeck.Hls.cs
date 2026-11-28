@@ -1,12 +1,10 @@
 using System.Net;
 using System.Text;
-#if WINDOWS
 using Windows.Devices.Enumeration;
 using Windows.Media.Core;
 using Windows.Media.Devices;
 using Windows.Media.Playback;
 using Windows.Media.Streaming.Adaptive;
-#endif
 
 namespace PhoneBox.Agent;
 
@@ -89,7 +87,6 @@ internal static class HlsPlaylist
     }
 }
 
-#if WINDOWS
 internal static class HlsPlayer
 {
     public static Handle Open(Uri uri, string? deviceId, int volume, Action onStopped, ILogger? log = null)
@@ -173,4 +170,3 @@ internal static class HlsPlayer
         }
     }
 }
-#endif

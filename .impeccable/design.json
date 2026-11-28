@@ -1,0 +1,366 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T13:09:47+00:00",
+  "title": "Design System: Perch",
+  "extensions": {
+    "colorMeta": {
+      "sleeve-black": {
+        "role": "neutral",
+        "displayName": "Sleeve Black",
+        "canonical": "#090c13",
+        "tonalRamp": [
+          "oklch(15.0% 0.016 266.4)",
+          "oklch(26.0% 0.016 266.4)",
+          "oklch(37.0% 0.016 266.4)",
+          "oklch(48.0% 0.016 266.4)",
+          "oklch(59.0% 0.016 266.4)",
+          "oklch(70.0% 0.016 266.4)",
+          "oklch(82.0% 0.016 266.4)",
+          "oklch(95.0% 0.016 266.4)"
+        ]
+      },
+      "field": {
+        "role": "neutral",
+        "displayName": "Field",
+        "canonical": "#111620",
+        "tonalRamp": [
+          "oklch(15.0% 0.022 263.9)",
+          "oklch(26.0% 0.022 263.9)",
+          "oklch(37.0% 0.022 263.9)",
+          "oklch(48.0% 0.022 263.9)",
+          "oklch(59.0% 0.022 263.9)",
+          "oklch(70.0% 0.022 263.9)",
+          "oklch(82.0% 0.022 263.9)",
+          "oklch(95.0% 0.022 263.9)"
+        ]
+      },
+      "field-raised": {
+        "role": "neutral",
+        "displayName": "Field Raised",
+        "canonical": "#19202d",
+        "tonalRamp": [
+          "oklch(15.0% 0.027 262.5)",
+          "oklch(26.0% 0.027 262.5)",
+          "oklch(37.0% 0.027 262.5)",
+          "oklch(48.0% 0.027 262.5)",
+          "oklch(59.0% 0.027 262.5)",
+          "oklch(70.0% 0.027 262.5)",
+          "oklch(82.0% 0.027 262.5)",
+          "oklch(95.0% 0.027 262.5)"
+        ]
+      },
+      "paper-ink": {
+        "role": "neutral",
+        "displayName": "Paper Ink",
+        "canonical": "#f1efe8",
+        "tonalRamp": [
+          "oklch(15.0% 0.010 93.6)",
+          "oklch(26.0% 0.010 93.6)",
+          "oklch(37.0% 0.010 93.6)",
+          "oklch(48.0% 0.010 93.6)",
+          "oklch(59.0% 0.010 93.6)",
+          "oklch(70.0% 0.010 93.6)",
+          "oklch(82.0% 0.010 93.6)",
+          "oklch(95.0% 0.010 93.6)"
+        ]
+      },
+      "halftone": {
+        "role": "neutral",
+        "displayName": "Halftone",
+        "canonical": "#9aa2b4",
+        "tonalRamp": [
+          "oklch(15.0% 0.028 266.5)",
+          "oklch(26.0% 0.028 266.5)",
+          "oklch(37.0% 0.028 266.5)",
+          "oklch(48.0% 0.028 266.5)",
+          "oklch(59.0% 0.028 266.5)",
+          "oklch(70.0% 0.028 266.5)",
+          "oklch(82.0% 0.028 266.5)",
+          "oklch(95.0% 0.028 266.5)"
+        ]
+      },
+      "halftone-dim": {
+        "role": "neutral",
+        "displayName": "Halftone Dim",
+        "canonical": "#5f6679",
+        "tonalRamp": [
+          "oklch(15.0% 0.031 269.3)",
+          "oklch(26.0% 0.031 269.3)",
+          "oklch(37.0% 0.031 269.3)",
+          "oklch(48.0% 0.031 269.3)",
+          "oklch(59.0% 0.031 269.3)",
+          "oklch(70.0% 0.031 269.3)",
+          "oklch(82.0% 0.031 269.3)",
+          "oklch(95.0% 0.031 269.3)"
+        ]
+      },
+      "cobalt-spot": {
+        "role": "primary",
+        "displayName": "Cobalt Spot",
+        "canonical": "#3a86f8",
+        "tonalRamp": [
+          "oklch(15.0% 0.186 258.7)",
+          "oklch(26.0% 0.186 258.7)",
+          "oklch(37.0% 0.186 258.7)",
+          "oklch(48.0% 0.186 258.7)",
+          "oklch(59.0% 0.186 258.7)",
+          "oklch(70.0% 0.186 258.7)",
+          "oklch(82.0% 0.186 258.7)",
+          "oklch(95.0% 0.186 258.7)"
+        ]
+      },
+      "cobalt-tint": {
+        "role": "primary",
+        "displayName": "Cobalt Tint",
+        "canonical": "#a9c4f4",
+        "tonalRamp": [
+          "oklch(15.0% 0.074 261.8)",
+          "oklch(26.0% 0.074 261.8)",
+          "oklch(37.0% 0.074 261.8)",
+          "oklch(48.0% 0.074 261.8)",
+          "oklch(59.0% 0.074 261.8)",
+          "oklch(70.0% 0.074 261.8)",
+          "oklch(82.0% 0.074 261.8)",
+          "oklch(95.0% 0.074 261.8)"
+        ]
+      },
+      "warm-paper": {
+        "role": "neutral",
+        "displayName": "Warm Paper",
+        "canonical": "#d9d4c5",
+        "tonalRamp": [
+          "oklch(15.0% 0.021 91.6)",
+          "oklch(26.0% 0.021 91.6)",
+          "oklch(37.0% 0.021 91.6)",
+          "oklch(48.0% 0.021 91.6)",
+          "oklch(59.0% 0.021 91.6)",
+          "oklch(70.0% 0.021 91.6)",
+          "oklch(82.0% 0.021 91.6)",
+          "oklch(95.0% 0.021 91.6)"
+        ]
+      },
+      "signal-green": {
+        "role": "status",
+        "displayName": "Signal Green",
+        "canonical": "#5cc38a",
+        "tonalRamp": [
+          "oklch(15.0% 0.128 157.0)",
+          "oklch(26.0% 0.128 157.0)",
+          "oklch(37.0% 0.128 157.0)",
+          "oklch(48.0% 0.128 157.0)",
+          "oklch(59.0% 0.128 157.0)",
+          "oklch(70.0% 0.128 157.0)",
+          "oklch(82.0% 0.128 157.0)",
+          "oklch(95.0% 0.128 157.0)"
+        ]
+      },
+      "amber-warning": {
+        "role": "status",
+        "displayName": "Amber Warning",
+        "canonical": "#f2a93b",
+        "tonalRamp": [
+          "oklch(15.0% 0.147 73.0)",
+          "oklch(26.0% 0.147 73.0)",
+          "oklch(37.0% 0.147 73.0)",
+          "oklch(48.0% 0.147 73.0)",
+          "oklch(59.0% 0.147 73.0)",
+          "oklch(70.0% 0.147 73.0)",
+          "oklch(82.0% 0.147 73.0)",
+          "oklch(95.0% 0.147 73.0)"
+        ]
+      },
+      "vermilion-error": {
+        "role": "status",
+        "displayName": "Vermilion Error",
+        "canonical": "#f2604c",
+        "tonalRamp": [
+          "oklch(15.0% 0.184 30.3)",
+          "oklch(26.0% 0.184 30.3)",
+          "oklch(37.0% 0.184 30.3)",
+          "oklch(48.0% 0.184 30.3)",
+          "oklch(59.0% 0.184 30.3)",
+          "oklch(70.0% 0.184 30.3)",
+          "oklch(82.0% 0.184 30.3)",
+          "oklch(95.0% 0.184 30.3)"
+        ]
+      },
+      "settings-paper": {
+        "role": "neutral",
+        "displayName": "Settings Paper",
+        "canonical": "#efede6",
+        "tonalRamp": [
+          "oklch(15.0% 0.010 93.6)",
+          "oklch(26.0% 0.010 93.6)",
+          "oklch(37.0% 0.010 93.6)",
+          "oklch(48.0% 0.010 93.6)",
+          "oklch(59.0% 0.010 93.6)",
+          "oklch(70.0% 0.010 93.6)",
+          "oklch(82.0% 0.010 93.6)",
+          "oklch(95.0% 0.010 93.6)"
+        ]
+      },
+      "settings-cobalt": {
+        "role": "primary",
+        "displayName": "Settings Cobalt",
+        "canonical": "#2f6fe4",
+        "tonalRamp": [
+          "oklch(15.0% 0.190 261.2)",
+          "oklch(26.0% 0.190 261.2)",
+          "oklch(37.0% 0.190 261.2)",
+          "oklch(48.0% 0.190 261.2)",
+          "oklch(59.0% 0.190 261.2)",
+          "oklch(70.0% 0.190 261.2)",
+          "oklch(82.0% 0.190 261.2)",
+          "oklch(95.0% 0.190 261.2)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display numerals",
+        "purpose": "Clock, temperatures, ring percentages and metric values."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Provider and track names."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Dates, weather summaries, session names."
+      },
+      "label": {
+        "displayName": "Credits label",
+        "purpose": "Every widget title and metric label, uppercase."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "beat",
+        "value": "250ms steps (html.beat-2..beat-4 classes)",
+        "purpose": "Stepped opacity pulses for waiting sessions, the on-air sign and the dictation mic; no infinite CSS animation."
+      },
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "Artwork cross-fade (450ms) when the track changes."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "tablet-landscape",
+        "value": "1007x601 CSS px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Every widget: a flat field, no border or shadow.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-label\">CPU</div><div class=\"ds-num\">28<small>%</small></div><div class=\"ds-sub\">12th Gen Intel Core</div></div>",
+      "css": ":host{--bg:#090c13;--card:#111620;--card-hi:#19202d;--text:#f1efe8;--muted:#9aa2b4;--dim:#5f6679;--accent:#3a86f8;--ink:#090c13;font-family:Archivo,Roboto,sans-serif}.ds-card{background:var(--card);border-radius:6px;padding:12px;color:var(--text);width:220px}.ds-label{font-size:11px;font-weight:650;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}.ds-num{font-size:56px;font-weight:800;font-stretch:70%;letter-spacing:-.02em;line-height:.9;margin-top:6px}.ds-num small{font-size:.4em;font-stretch:100%;font-weight:600;color:var(--muted);margin-left:2px}.ds-sub{font-size:13px;color:var(--muted);margin-top:4px}"
+    },
+    {
+      "name": "Play Button",
+      "kind": "button",
+      "refersTo": "button-play",
+      "description": "The one filled spot-ink control on the music card.",
+      "html": "<button class=\"ds-play\" aria-label=\"Play\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\"><path d=\"M8 5v14l11-7z\" fill=\"currentColor\"/></svg></button>",
+      "css": ":host{--bg:#090c13;--card:#111620;--card-hi:#19202d;--text:#f1efe8;--muted:#9aa2b4;--dim:#5f6679;--accent:#3a86f8;--ink:#090c13;font-family:Archivo,Roboto,sans-serif}.ds-play{width:64px;height:64px;border-radius:50%;border:0;background:var(--accent);color:var(--ink);display:grid;place-items:center;cursor:pointer;transition:transform .12s ease}.ds-play:hover{background:color-mix(in srgb,var(--accent) 86%,#fff)}.ds-play:active{transform:scale(.96)}.ds-play:focus-visible{outline:2px solid var(--accent);outline-offset:2px}"
+    },
+    {
+      "name": "Shortcut Key",
+      "kind": "button",
+      "refersTo": "key",
+      "description": "A deck key: raised field, icon in its own hue toward paper ink.",
+      "html": "<button class=\"ds-key\"><svg viewBox=\"0 0 24 24\" width=\"30\" height=\"30\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4\"/></svg><span>Lock</span></button>",
+      "css": ":host{--bg:#090c13;--card:#111620;--card-hi:#19202d;--text:#f1efe8;--muted:#9aa2b4;--dim:#5f6679;--accent:#3a86f8;--ink:#090c13;font-family:Archivo,Roboto,sans-serif}.ds-key{--k:#f2604c;width:160px;height:110px;border:0;border-radius:6px;background:var(--card-hi);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:600 15px Archivo,Roboto,sans-serif;cursor:pointer}.ds-key svg{color:color-mix(in srgb,var(--k) 72%,#f1efe8)}.ds-key:hover{background:#1f2736}.ds-key:active{box-shadow:inset 0 0 0 2px #5cc38a}.ds-key:focus-visible{outline:2px solid var(--accent);outline-offset:2px}"
+    },
+    {
+      "name": "Plan Pill",
+      "kind": "chip",
+      "refersTo": "plan-pill",
+      "description": "A reversed spot pill in credits capitals (the Claude plan).",
+      "html": "<span class=\"ds-pill\">Pro</span>",
+      "css": ":host{--bg:#090c13;--card:#111620;--card-hi:#19202d;--text:#f1efe8;--muted:#9aa2b4;--dim:#5f6679;--accent:#3a86f8;--ink:#090c13;font-family:Archivo,Roboto,sans-serif}.ds-pill{display:inline-block;background:var(--accent);color:var(--ink);border-radius:3px;padding:2px 9px;font-size:11px;font-weight:700;letter-spacing:.15em;text-transform:uppercase}"
+    },
+    {
+      "name": "Waiting Session",
+      "kind": "custom",
+      "refersTo": "session-waiting",
+      "description": "The page's one reversed spot plate: a Claude session that needs you.",
+      "html": "<div class=\"ds-sess\"><span class=\"ds-dot\"></span><div><b>docs-site</b><small>Waiting</small></div><em>2m</em></div>",
+      "css": ":host{--bg:#090c13;--card:#111620;--card-hi:#19202d;--text:#f1efe8;--muted:#9aa2b4;--dim:#5f6679;--accent:#3a86f8;--ink:#090c13;font-family:Archivo,Roboto,sans-serif}.ds-sess{display:flex;align-items:center;gap:10px;width:240px;padding:8px 12px;border-radius:6px;background:var(--accent);color:var(--ink)}.ds-sess b{display:block;font-size:15px}.ds-sess small{font-size:12px}.ds-sess em{margin-left:auto;font-style:normal;font-weight:600}.ds-dot{width:9px;height:9px;border-radius:50%;background:var(--ink)}"
+    },
+    {
+      "name": "Page Bar",
+      "kind": "nav",
+      "refersTo": null,
+      "description": "Square dots; the active page is a wider spot pill.",
+      "html": "<nav class=\"ds-dots\" aria-label=\"Pages\"><i></i><i class=\"on\"></i><i></i><i></i><i></i><i></i></nav>",
+      "css": ":host{--bg:#090c13;--card:#111620;--card-hi:#19202d;--text:#f1efe8;--muted:#9aa2b4;--dim:#5f6679;--accent:#3a86f8;--ink:#090c13;font-family:Archivo,Roboto,sans-serif}.ds-dots{display:flex;gap:12px;align-items:center;padding:8px}.ds-dots i{width:7px;height:7px;background:var(--dim);border-radius:1px}.ds-dots i.on{width:20px;background:var(--accent)}"
+    },
+    {
+      "name": "Settings Primary Button",
+      "kind": "button",
+      "refersTo": "settings-button-primary",
+      "description": "Save in the PC settings page (night palette shown).",
+      "html": "<button class=\"ds-btn\">Save</button>",
+      "css": ":host{--bg:#090c13;--card:#111620;--card-hi:#19202d;--text:#f1efe8;--muted:#9aa2b4;--dim:#5f6679;--accent:#3a86f8;--ink:#090c13;font-family:Archivo,Roboto,sans-serif}.ds-btn{background:var(--accent);color:var(--ink);border:0;border-radius:6px;padding:9px 18px;font:650 14px Archivo,Roboto,sans-serif;cursor:pointer;transition:background .15s}.ds-btn:hover{background:color-mix(in srgb,#3a86f8 84%,#fff)}.ds-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Two-Ink Sleeve",
+    "overview": "**Creative North Star: \"The Two-Ink Sleeve\"**\n\nPerch is a desk panel that sits beside a laptop all day, read at arm's length in a glance. It is printed like a jazz record sleeve in two inks: a blue-black ground, flat fields one tone up, off-white type, and a single cobalt spot ink that owns everything live. Rank comes from scale and weight, never from boxes, glass, borders or glow. The panel is quiet until something changes, and then the change is the only thing in colour.\n\nThe type does the composing. Numerals (time, temperatures, percentages, metrics) are Archivo set condensed and black, huge and tight like a sleeve's title. Every label is a small tracked-capital credits line. Album artwork is printed duotone in the record's own ink, so the music card changes colour with the music without adding a second accent.\n\nThe settings page on the PC is the same world in daylight: warm paper ground, the cobalt one step deeper, the same flat fields and small radii. It switches to the night palette with the system theme.",
+    "keyCharacteristics": [
+      "One spot ink (cobalt) for live state, selection, progress and data; amber and vermilion only for warnings.",
+      "Flat fields with no borders, no shadows, no glass and no glow.",
+      "Condensed black numerals for every value that matters; small tracked capitals for every label.",
+      "Duotone album artwork in the record's ink; photos stay true colour.",
+      "Motion only when state changes; pulses step on a shared beat, never an infinite animation."
+    ],
+    "rules": [
+      {
+        "name": "The One Spot Rule",
+        "body": "Cobalt marks what is live or chosen, and nothing else. If two things on a page are cobalt, one of them is the state the owner should look at.",
+        "section": "colors"
+      },
+      {
+        "name": "The Hex Series Rule",
+        "body": "Chart series colours are hex values: the charts append an alpha to draw their fills, so `rgb()` or `var()` series break the fill.",
+        "section": "colors"
+      },
+      {
+        "name": "The Credits Line Rule",
+        "body": "A label is never larger than 11px or set in sentence case: rank lives in the numerals.",
+        "section": "typography"
+      },
+      {
+        "name": "The Widget Font Rule",
+        "body": "A widget the owner gave its own font keeps it; the Perch faces apply only where no font is set.",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Halo Rule",
+        "body": "No coloured shadow, zero-offset glow or blurred halo, on any background. Focus and selection rings are solid outlines in the spot ink.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use the spot ink only for what is live, chosen or in progress.",
+      "Do set every value worth reading from a distance in the condensed black display voice, and every label in 11px tracked capitals.",
+      "Do keep cards flat: Field on Sleeve Black, Raised Field for anything pressed or nested.",
+      "Do give chart series hex colours.",
+      "Do step pulses on the shared beat; keep infinite CSS animations off the panel."
+    ],
+    "donts": [
+      "Don't add borders, shadows, glass, gradients or glows to cards or status lights.",
+      "Don't introduce a second accent hue; warnings are the only exception (amber, vermilion).",
+      "Don't print photos duotone: only album artwork gets the record's ink.",
+      "Don't nest a card inside a card; a container of cards has no field of its own.",
+      "Don't put more than one reversed spot plate on a page."
+    ]
+  }
+}

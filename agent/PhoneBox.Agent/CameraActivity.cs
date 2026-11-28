@@ -1,4 +1,3 @@
-#if WINDOWS
 using System.Runtime.InteropServices;
 
 namespace PhoneBox.Agent;
@@ -132,4 +131,3 @@ internal static class CameraActivity
         [PreserveSig] int Stop();
     }
 }
-#endif

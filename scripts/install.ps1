@@ -59,10 +59,12 @@ if ($programs -and (Test-Path $programs)) {
     # a shortcut that cannot be written must not stop the script before the agent is started again
     try {
         $shell = New-Object -ComObject WScript.Shell
-        $lnk = $shell.CreateShortcut((Join-Path $programs 'PhoneBox.lnk'))
+        # the Start Menu entry carries the product name (Perch); the program folders keep PhoneBox
+        Remove-Item (Join-Path $programs 'PhoneBox.lnk') -ErrorAction SilentlyContinue
+        $lnk = $shell.CreateShortcut((Join-Path $programs 'Perch.lnk'))
         $lnk.TargetPath = $exe
         $lnk.WorkingDirectory = $app
-        $lnk.Description = 'PhoneBox agent'
+        $lnk.Description = 'Perch agent'
         $lnk.Save()
     } catch {
         Write-Warning "Could not create the Start Menu shortcut: $($_.Exception.Message)"
@@ -75,7 +77,7 @@ if ($Autostart) {
     $lnk = $shell.CreateShortcut((Join-Path $startup 'PhoneBox.lnk'))
     $lnk.TargetPath = $exe
     $lnk.WorkingDirectory = $app
-    $lnk.Description = 'PhoneBox agent'
+    $lnk.Description = 'Perch agent'
     $lnk.Save()
 }
 

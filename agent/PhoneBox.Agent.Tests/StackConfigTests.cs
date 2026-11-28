@@ -36,7 +36,7 @@ public sealed class StackConfigTests
         try
         {
             var store = new ConfigStore(path);
-            Assert.Null(store.Save("""{"codexBar":{"providers":[],"pageSize":999,"rotateInterval":-1},"pages":[{"template":"codexbar"}]}"""));
+            Assert.Null(store.Save("""{"codexBar":{"providers":[],"pageSize":999,"rotateInterval":-1},"pages":[{"template":"ai"}]}"""));
             var config = new ConfigStore(path).Get();
             Assert.Empty(config.CodexBar.Providers);
             Assert.Equal(6, config.CodexBar.PageSize);

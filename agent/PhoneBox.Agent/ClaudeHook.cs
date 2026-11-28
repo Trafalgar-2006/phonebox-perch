@@ -42,43 +42,25 @@ public static class ClaudeHook
     public static async Task<object?> HandleAsync(JsonElement input, ConfigStore cfg, ApprovalStore approvals, SessionMonitor sessions, CancellationToken aborted)
         => await HandlePermissionAsync(input, cfg, approvals, sessions, aborted, "Claude Code", "claude:", allowQuestions: true);
 
-    internal static async Task<object?> HandleWorkBuddyAsync(JsonElement input, ConfigStore cfg, ApprovalStore approvals,
-        SessionMonitor sessions, CancellationToken aborted)
-    {
-        var settings = cfg.Get();
-        if (!WorkBuddyHook.Allowed(settings))
-        {
-            approvals.Skipped("WorkBuddy", "No enabled AI sessions widget allows WorkBuddy phone approvals");
-            return null;
-        }
-
-        var answer = await HandlePermissionAsync(input, cfg, approvals, sessions, aborted, "WorkBuddy", "workbuddy:",
-            allowQuestions: true, workBuddy: settings.WorkBuddy);
-        // A widget may be disabled while the phone is deciding.
-        return answer is not null && WorkBuddyHook.Allowed(cfg.Get()) ? answer : null;
-    }
-
-    /// <summary>Shared PermissionRequest protocol used by Claude Code, Codex and compatible agents.</summary>
+    /// <summary>Claude Code's PermissionRequest protocol, behind its own switches (Ask on the phone, Only when I am away).</summary>
     internal static async Task<object?> HandlePermissionAsync(JsonElement input, ConfigStore cfg, ApprovalStore approvals,
-        SessionMonitor sessions, CancellationToken aborted, string source, string? sessionPrefix, bool allowQuestions,
-        WorkBuddyConfig? workBuddy = null)
+        SessionMonitor sessions, CancellationToken aborted, string source, string? sessionPrefix, bool allowQuestions)
     {
-        // Claude Code's and Codex's own switches (Ask on the phone, Only when I am away); Cursor checks its own
         var c = cfg.Get().Claude;
-        if (!(workBuddy?.PhoneApprovals ?? c.PhoneApprovals)) { approvals.Skipped(source, "Ask on the phone is off"); return null; }
-        if ((workBuddy?.OnlyWhenAway ?? c.OnlyWhenAway) && Idle.Seconds() < 60)
+        if (!c.PhoneApprovals) { approvals.Skipped(source, "Ask on the phone is off"); return null; }
+        if (c.OnlyWhenAway && Idle.Seconds() < 60)
         { approvals.Skipped(source, "the computer is in use (Only when I am away)"); return null; }
-        var decision = await DecideAsync(input, cfg, approvals, sessions, aborted, source, sessionPrefix, allowQuestions, workBuddy?.TimeoutSec);
+        var decision = await DecideAsync(input, cfg, approvals, sessions, aborted, source, sessionPrefix, allowQuestions);
         if (decision is null) return null;
         return new
         {
             hookSpecificOutput = new
             {
                 hookEventName = "PermissionRequest",
-                // "always" (Allow always, an OpenCode answer) has no Claude Code equivalent and allows once like "allow"
+                // "always" (Allow always) has no Claude Code equivalent and allows once like "allow"
                 decision = decision is "allow" or "always"
                     ? (object)new { behavior = "allow" }
-                    : new { behavior = "deny", message = "Denied from the PhoneBox panel." },
+                    : new { behavior = "deny", message = "Denied from the Perch panel." },
             },
         };
     }
@@ -110,16 +92,12 @@ public static class ClaudeHook
             question ? "question" : "permission");
 
         var decision = await approvals.AskAsync(a, aborted);
-        // "skip" and an OpenCode-style typed answer ("answer") have no hook equivalent: no decision here
+        // "skip" and a typed answer ("answer") have no hook equivalent: no decision here
         return decision is "allow" or "always" or "deny" ? decision : null;
     }
 
-    /// <summary>
-    /// What the panel shows as the project: the workspace name WorkBuddy remembers for a directory (its sessions are
-    /// invisible to <see cref="SessionMonitor"/>), otherwise the folder name as before.
-    /// </summary>
-    internal static string ProjectName(string cwd, string? homeDir = null) =>
-        WorkBuddyNames.For(cwd, homeDir) ?? Path.GetFileName(cwd.TrimEnd('\\', '/'));
+    /// <summary>What the panel shows as the project: the folder name.</summary>
+    internal static string ProjectName(string cwd) => Path.GetFileName(cwd.TrimEnd('\\', '/'));
 
     private static string ToolTitle(string tool) => tool switch
     {
@@ -374,20 +352,8 @@ public static class Idle
 {
     public static double Seconds()
     {
-#if WINDOWS
         var info = new LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf<LASTINPUTINFO>() };
         return GetLastInputInfo(ref info) ? (Environment.TickCount - (int)info.dwTime) / 1000.0 : 0;
-#else
-        if (OperatingSystem.IsMacOS())
-        {
-            // HIDIdleTime is in nanoseconds
-            var io = Sh.Run("ioreg", "-c", "IOHIDSystem", "-d", "4") ?? "";
-            var m = System.Text.RegularExpressions.Regex.Match(io, @"""HIDIdleTime"" = (\d+)");
-            return m.Success ? long.Parse(m.Groups[1].Value) / 1e9 : 0;
-        }
-        // X11 only (xprintidle); on Wayland this reports 0, i.e. "at the PC"
-        return double.TryParse(Sh.Run("xprintidle")?.Trim(), out var ms) ? ms / 1000 : 0;
-#endif
     }
 
     [StructLayout(LayoutKind.Sequential)]

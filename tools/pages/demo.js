@@ -915,6 +915,9 @@
     if (path === '/api/dictate' && method === 'POST') {
       if (panelWidget(await config(), q.get('widget'), 'dictate')?.options?.control !== true)
         return json({ error: 'typing is off: turn on "Type the text on the computer" in the dictation widget\'s settings' }, 403);
+      // the widget's keyboard: Backspaces, the text as written and a key (Dictation.KeyboardAsync)
+      if (q.has('back') || q.has('typed') || q.has('key'))
+        return Number(q.get('back')) > 0 || q.get('typed') || q.get('key') ? json({ ok: true }) : json({ error: 'nothing to type' }, 400);
       const text = String(q.get('text') || '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim();
       return text ? json({ ok: true }) : json({ error: 'nothing to type' }, 400);
     }

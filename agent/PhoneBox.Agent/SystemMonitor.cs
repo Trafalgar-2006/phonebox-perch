@@ -43,12 +43,8 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     private long _seq;
     private readonly string _runId = Guid.NewGuid().ToString("N");
 
-#if WINDOWS
     private volatile string _lhmStatus = "checking";
     public string? LhmStatus => _lhmStatus;
-#else
-    public string? LhmStatus => null;
-#endif
 
     public PcSnapshot? Snapshot() => _snap;
 
@@ -142,19 +138,13 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     // Every vendor's GPU through the OS: Windows' graphics kernel and GPU counters, Linux sysfs (amdgpu, i915/xe).
     private async Task OsGpuLoop(CancellationToken ct)
     {
-#if WINDOWS
         using var win = new WindowsGpu();
-#endif
         var failures = 0;
         while (!ct.IsCancellationRequested)
         {
             try
             {
-#if WINDOWS
                 _osGpus = win.Sample();
-#else
-                _osGpus = Gpus.ReadSysfs();
-#endif
                 failures = 0;
             }
             catch (Exception ex)
@@ -198,40 +188,6 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         }
     }
 
-#if !WINDOWS
-    /// <summary>
-    /// macOS: CPU and GPU temperature from the SMC every 2 s. Without an SMC or its temperature keys (Intel, macOS 13
-    /// and older) it stops and both stay null; a failed read clears them and opens the SMC again 30 s later.
-    /// </summary>
-    private async Task AppleTempLoop(CancellationToken ct)
-    {
-        AppleSmc? smc = null;
-        try
-        {
-            while (!ct.IsCancellationRequested)
-            {
-                try
-                {
-                    smc ??= AppleSmc.Open();
-                    if (smc is null) { log.LogInformation("CPU temperature: no SMC temperature sensors on this Mac"); return; }
-                    (_cpuTemp, _appleGpuTemp) = smc.Read();
-                    await Task.Delay(2000, ct);
-                }
-                catch (OperationCanceledException) { return; }
-                catch (Exception ex)
-                {
-                    log.LogDebug("apple-smc: {Msg}", ex.Message);
-                    (_cpuTemp, _appleGpuTemp) = (null, null);
-                    smc?.Dispose();
-                    smc = null;
-                    await Task.Delay(30_000, ct);
-                }
-            }
-        }
-        catch (OperationCanceledException) { }
-        finally { smc?.Dispose(); }
-    }
-#endif
 
     /// <summary>Reads the GPU from the ioreg text. The memory is unified: the total is the machine's RAM, the used part what the GPU holds.</summary>
     internal static GpuInfo? ParseAppleGpu(string ioreg, double totalMemoryBytes)
@@ -253,18 +209,6 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
     // too (hot spot, board power, fan, clocks).
     private async Task CpuTempLoop(CancellationToken ct)
     {
-#if !WINDOWS
-        _lhmGpus = null; // LibreHardwareMonitor is Windows only
-        if (OperatingSystem.IsMacOS()) { await AppleTempLoop(ct); return; }
-        var rapl = new RaplPower();
-        while (!ct.IsCancellationRequested)
-        {
-            _cpuTemp = UnixSystem.CpuTemp();
-            _cpuPower = rapl.Read(Stopwatch.GetTimestamp());
-            await Task.Delay(_cpuTemp is null && _cpuPower is null ? 30_000 : 2000, ct);
-        }
-        return;
-#else
 #pragma warning disable CS0162
         var failures = 0;
         int? previousPort = null;
@@ -303,12 +247,10 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
             }
             await Task.Delay(delay, ct);
         }
-#endif
     }
 
     internal static string LhmDataUrl(int port) => $"http://127.0.0.1:{port}/data.json";
 
-#if WINDOWS
     private void ClearLhmReadings(string status)
     {
         _cpuTemp = null;
@@ -316,7 +258,6 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         _lhmGpus = null;
         _lhmStatus = status;
     }
-#endif
 
     /// <summary>
     /// After a failed LibreHardwareMonitor read: a slow answer now and then keeps the last values and asks again soon;
@@ -486,16 +427,12 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
 
     private static string ReadCpuName()
     {
-#if !WINDOWS
-        return UnixSystem.CpuName();
-#else
         try
         {
             using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0");
             return (key?.GetValue("ProcessorNameString") as string)?.Trim() ?? "CPU";
         }
         catch { return "CPU"; }
-#endif
     }
 
     private static async Task<string> RunAsync(string file, string args, CancellationToken ct)
@@ -507,7 +444,6 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
         return output;
     }
 
-#if WINDOWS
     private static (long Idle, long Total) CpuTimes()
     {
         GetSystemTimes(out var idle, out var kernel, out var user);
@@ -533,8 +469,4 @@ public sealed partial class SystemMonitor(ILogger<SystemMonitor> log, ConfigStor
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
-#else
-    private static (long Idle, long Total) CpuTimes() => UnixSystem.CpuTimes();
-    private static (double Used, double Total) Memory() => UnixSystem.Memory();
-#endif
 }

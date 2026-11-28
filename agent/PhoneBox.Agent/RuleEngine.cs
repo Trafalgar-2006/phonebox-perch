@@ -1,7 +1,5 @@
 using System.Diagnostics;
-#if WINDOWS
 using System.Runtime.InteropServices;
-#endif
 using System.Text.Json;
 
 namespace PhoneBox.Agent;
@@ -14,7 +12,7 @@ namespace PhoneBox.Agent;
 /// value is removed again.
 /// </summary>
 public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonitor sessions, MediaMonitor media, SystemMonitor system,
-    PrivacyMonitor privacy, CalendarMonitor calendar, ObsMonitor obs, QuotaMonitor quotas, GitHubMonitor github, BatteryMonitor batteries,
+    PrivacyMonitor privacy, CalendarMonitor calendar, ObsMonitor obs, QuotaMonitor quotas, BatteryMonitor batteries,
     PingMonitor ping, AudioControl audio, ILogger<RuleEngine> log) : BackgroundService
 {
     /// <summary>CPU spikes are normal; the CPU rule waits this long unless the rule sets its own "for" time.</summary>
@@ -154,7 +152,7 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
                 }));
                 break;
             case "notify":
-                var title = r.Name.Length > 0 ? r.Name : "PhoneBox";
+                var title = r.Name.Length > 0 ? r.Name : "Perch";
                 var text = string.IsNullOrWhiteSpace(r.Text) ? detail : r.Text.Replace("{detail}", detail);
                 push.Emit("notify", JsonSerializer.SerializeToElement(new { title, text, level = r.Level ?? "info", wake = r.Level is "warn" or "error" }));
                 break;
@@ -294,19 +292,6 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
                     if (hit is not null) return (true, $"{q.Name} {hit.Label} {hit.Percent:0}%");
                 }
                 return (false, "");
-            }
-            case "review-requested":
-            {
-                var matching = (github.Snapshot()?.ReviewRequests ?? [])
-                    .Where(p => !p.Draft && (names.Length == 0 || names.Any(n => p.Repo.Contains(n, StringComparison.OrdinalIgnoreCase))))
-                    .ToList();
-                return matching.Count == 0 ? (false, "") : (true, matching.Count > 1 ? $"{matching.Count} reviews waiting" : $"{matching[0].Repo}#{matching[0].Number}");
-            }
-            case "ci-failed":
-            {
-                var pr = (github.Snapshot()?.MyPrs ?? []).FirstOrDefault(p => p.Ci?.ToUpperInvariant() is "FAILURE" or "ERROR"
-                    && (names.Length == 0 || names.Any(n => p.Repo.Contains(n, StringComparison.OrdinalIgnoreCase))));
-                return pr is null ? (false, "") : (true, $"CI failed: {pr.Repo}#{pr.Number}");
             }
             case "battery-low":
             {
@@ -453,7 +438,6 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
         return _front;
     }
 
-#if WINDOWS
     private static string? FrontAppOs()
     {
         var hwnd = GetForegroundWindow();
@@ -463,16 +447,4 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
 
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
-#else
-    private static string? FrontAppOs()
-    {
-        // macOS: System Events, same Accessibility permission as sending keys. Linux: xdotool on X11 only;
-        // under Wayland there is no desktop-wide frontmost-app query, so the rule simply stays off.
-        if (OperatingSystem.IsMacOS())
-            return Sh.Run("osascript", "-e", "tell application \"System Events\" to get name of first process whose frontmost is true")?.Trim() is { Length: > 0 } app ? app : null;
-        if (Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is null)
-            return Sh.Run("xdotool", "getactivewindow", "getwindowclassname")?.Trim() is { Length: > 0 } cls ? cls : null;
-        return null;
-    }
-#endif
 }

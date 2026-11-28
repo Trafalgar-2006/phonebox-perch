@@ -50,12 +50,6 @@ test('only the page on screen with a media widget asks the agent for fresh readi
   // every 5 s: well within the agent's 15 s window, so the reader stays at one reading a second
   expect(await gets(page)).toBeGreaterThanOrEqual(3);
 
-  // counted from before the switch: it asks at once, then on the 5 s ticks (one may fall within 4 s of that and wait)
-  await reset(page);
-  await go(page, 2);
-  await page.clock.runFor(11_000);
-  expect(await gets(page), 'a Smart Stack with a lyrics child asks too').toBeGreaterThanOrEqual(2);
-
   await go(page, 0);
   await reset(page);
   await page.clock.runFor(16_000);

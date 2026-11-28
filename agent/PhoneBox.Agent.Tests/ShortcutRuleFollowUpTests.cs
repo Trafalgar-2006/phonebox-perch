@@ -36,7 +36,7 @@ public sealed class ShortcutRuleFollowUpTests : IDisposable
         var lamp = new Shortcut { Id = lampId, Label = "Lamp", Toggle = true, Cmd = "builtin:macro", OffCmd = "builtin:keys", OffArgs = "secret_off_key" };
         var macro = new Shortcut { Id = "scene-" + lampId, Label = "Scene", Cmd = "builtin:macro", Steps = [$"shortcut:{lampId}"] };
         var cfg = new AgentConfig { Shortcuts = [lamp, macro] };
-        var audio = new AudioControl(() => null);
+        var audio = new AudioControl();
 
         Assert.IsType<Ok>(Program.RunShortcutForPhone(cfg, macro.Id, NullLogger.Instance, _push, audio)); // switches the lamp on
         var failed = Assert.IsType<ProblemHttpResult>(Program.RunShortcutForPhone(cfg, macro.Id, NullLogger.Instance, _push, audio));
@@ -62,9 +62,8 @@ public sealed class ShortcutRuleFollowUpTests : IDisposable
         new CalendarMonitor(cfg, NullLogger<CalendarMonitor>.Instance),
         new ObsMonitor(cfg, NullLogger<ObsMonitor>.Instance),
         new QuotaMonitor(NullLogger<QuotaMonitor>.Instance),
-        new GitHubMonitor(NullLogger<GitHubMonitor>.Instance),
         new BatteryMonitor(NullLogger<BatteryMonitor>.Instance),
-        new PingMonitor(), new AudioControl(() => null),
+        new PingMonitor(), new AudioControl(),
         log ?? NullLogger<RuleEngine>.Instance);
 
     private static string Settings(string lampId, string lampJson, params (string Id, bool Enabled)[] rules) => $$"""

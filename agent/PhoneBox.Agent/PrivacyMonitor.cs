@@ -36,16 +36,12 @@ public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log) : BackgroundServ
 
     private static (List<string> Mic, List<string> Camera) Read()
     {
-#if WINDOWS
         var mic = CaptureSessions();
         var camera = CameraActivity.Streaming();
         if (mic is not null && camera is not null) return (mic, camera);
         var running = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var p in System.Diagnostics.Process.GetProcesses()) using (p) { try { running.Add(p.ProcessName); } catch { } }
         return (mic ?? ConsentStore("microphone", running), camera ?? ConsentStore("webcam", running));
-#else
-        return OperatingSystem.IsMacOS() ? MacPrivacyProbe.Read() : (LinuxMic(), LinuxCamera());
-#endif
     }
 
     /// <summary>The session's own name, or the process name; "Windows" for the system's own sessions.</summary>
@@ -64,7 +60,6 @@ public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log) : BackgroundServ
         try { using var p = System.Diagnostics.Process.GetProcessById(pid); return p.ProcessName; } catch { return null; }
     }
 
-#if WINDOWS
     /// <summary>
     /// Apps with a recording session that is running (not just open) on any active microphone; null when Core Audio
     /// can't be read.
@@ -136,44 +131,4 @@ public sealed class PrivacyMonitor(ILogger<PrivacyMonitor> log) : BackgroundServ
         var name = key.Split('_')[0];
         return name.Contains('.') ? name[(name.LastIndexOf('.') + 1)..] : name;
     }
-#else
-    /// <summary>Running ALSA capture substreams (PipeWire / PulseAudio open them while something records).</summary>
-    private static List<string> LinuxMic()
-    {
-        var apps = new List<string>();
-        if (!Directory.Exists("/proc/asound")) return apps;
-        foreach (var status in Directory.EnumerateFiles("/proc/asound", "status", SearchOption.AllDirectories))
-        {
-            if (!status.Contains("c/sub")) continue; // pcmNc = capture
-            var text = Sh.ReadFile(status);
-            if (text is null || !text.Contains("state: RUNNING")) continue;
-            var pid = text.Split('\n').FirstOrDefault(l => l.StartsWith("owner_pid"))?.Split(':').LastOrDefault()?.Trim();
-            apps.Add(pid is not null && Sh.ReadFile($"/proc/{pid}/comm")?.Trim() is { Length: > 0 } comm ? comm : "microphone");
-        }
-        return apps.Distinct().ToList();
-    }
-
-    /// <summary>Processes (of this user) with a video device open.</summary>
-    private static List<string> LinuxCamera()
-    {
-        var apps = new List<string>();
-        if (!Directory.EnumerateFiles("/dev", "video*").Any()) return apps;
-        foreach (var proc in Directory.EnumerateDirectories("/proc"))
-        {
-            var pid = Path.GetFileName(proc);
-            if (!pid.All(char.IsDigit)) continue;
-            try
-            {
-                foreach (var fd in Directory.EnumerateFiles(Path.Combine(proc, "fd")))
-                {
-                    if (new FileInfo(fd).LinkTarget?.StartsWith("/dev/video") != true) continue;
-                    apps.Add(Sh.ReadFile(Path.Combine(proc, "comm"))?.Trim() ?? pid);
-                    break;
-                }
-            }
-            catch { /* another user's process */ }
-        }
-        return apps.Distinct().ToList();
-    }
-#endif
 }

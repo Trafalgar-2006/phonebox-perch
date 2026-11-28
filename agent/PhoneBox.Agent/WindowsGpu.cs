@@ -1,4 +1,3 @@
-#if WINDOWS
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -266,4 +265,3 @@ internal sealed partial class WindowsGpu : IDisposable
     [DllImport("pdh.dll")] private static extern uint PdhCloseQuery(IntPtr query);
     [DllImport("pdh.dll", CharSet = CharSet.Unicode)] private static extern uint PdhGetFormattedCounterArrayW(IntPtr counter, uint format, ref uint size, ref uint count, IntPtr buffer);
 }
-#endif

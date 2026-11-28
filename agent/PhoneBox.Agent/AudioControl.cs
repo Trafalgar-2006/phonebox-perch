@@ -38,6 +38,8 @@ public sealed class AudioControl
 
     private T? Use<T>(Func<IAudioEndpointVolume, T> f)
     {
+        // the tests run this build: there they see a computer without an audio device (see SideEffects)
+        if (SideEffects.Blocked) return default;
         lock (_lock)
         {
             try

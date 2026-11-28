@@ -808,7 +808,6 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
     /// <summary>Which process holds the other end of the pipe: the Discord build the requests go to. Windows only.</summary>
     private static string? IpcProcess(Stream io)
     {
-#if WINDOWS
         try
         {
             if (io is NamedPipeClientStream pipe && GetNamedPipeServerProcessId(pipe.SafePipeHandle, out var pid))
@@ -818,13 +817,10 @@ public sealed partial class DiscordMonitor(ConfigStore config, ILogger<DiscordMo
             }
         }
         catch { } // exited meanwhile, or not allowed: the builds are then tried in order
-#endif
         return null;
     }
-#if WINDOWS
     [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetNamedPipeServerProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint processId);
-#endif
 
     // ---- IPC transport: 4-byte opcode + 4-byte length (little endian) + UTF-8 JSON ----
 

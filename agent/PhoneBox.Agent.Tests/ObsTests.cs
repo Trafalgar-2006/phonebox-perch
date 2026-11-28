@@ -112,7 +112,7 @@ public sealed class ObsTests : IDisposable
         File.WriteAllText(_configPath, JsonSerializer.Serialize(new
         {
             obs = new { enabled = true, url = _ws, password },
-            pages = new[] { new { id = "p", title = "P", widgets = new object[] { new { id = "o", type = "obs", x = 0, y = 0, w = 4, h = 3, options = new { control } } } } },
+            pages = new[] { new { id = "p", title = "P", widgets = new object[] { new { id = "o", type = "obs-recording", x = 0, y = 0, w = 4, h = 3, options = new { control } } } } },
         }));
         return new ObsMonitor(new ConfigStore(_configPath), NullLogger<ObsMonitor>.Instance);
     }

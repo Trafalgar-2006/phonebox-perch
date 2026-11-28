@@ -208,7 +208,6 @@ public class RuleTests
         new CalendarMonitor(cfg, Microsoft.Extensions.Logging.Abstractions.NullLogger<CalendarMonitor>.Instance),
         new ObsMonitor(cfg, Microsoft.Extensions.Logging.Abstractions.NullLogger<ObsMonitor>.Instance),
         new QuotaMonitor(Microsoft.Extensions.Logging.Abstractions.NullLogger<QuotaMonitor>.Instance),
-        new GitHubMonitor(Microsoft.Extensions.Logging.Abstractions.NullLogger<GitHubMonitor>.Instance),
         new BatteryMonitor(Microsoft.Extensions.Logging.Abstractions.NullLogger<BatteryMonitor>.Instance),
         new PingMonitor(), new AudioControl(),
         Microsoft.Extensions.Logging.Abstractions.NullLogger<RuleEngine>.Instance);
@@ -244,7 +243,7 @@ public class RuleTests
     }
 
     [Fact]
-    public void WhileActiveShortcutRulesKeepAlreadyOnTogglesOnAndReviewRequestedCountsOnlyMatchingNonDrafts()
+    public void WhileActiveShortcutRulesKeepAlreadyOnTogglesOn()
     {
         var dir = Path.Combine(Path.GetTempPath(), $"phonebox-rule-toggle-{Guid.NewGuid():N}");
         Directory.CreateDirectory(dir);
@@ -256,21 +255,12 @@ public class RuleTests
             {
               "shortcuts": [{ "id": "lamp", "label": "Lamp", "cmd": "builtin:macro", "toggle": true }],
               "rules": [
-                { "id": "call", "name": "Call", "when": "push", "match": "mic", "then": "shortcut", "shortcut": "lamp", "whileActive": true },
-                { "id": "rev", "name": "Rev", "when": "review-requested", "match": "org/target", "then": "notify", "text": "{detail}" }
+                { "id": "call", "name": "Call", "when": "push", "match": "mic", "then": "shortcut", "shortcut": "lamp", "whileActive": true }
               ]
             }
             """);
             var cfg = new ConfigStore(cfgPath);
             push = new PushStore(Microsoft.Extensions.Logging.Abstractions.NullLogger<PushStore>.Instance, Path.Combine(dir, "push.json"));
-            var gh = new GitHubMonitor(Microsoft.Extensions.Logging.Abstractions.NullLogger<GitHubMonitor>.Instance);
-            typeof(GitHubMonitor).GetField("_snap", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-                .SetValue(gh, new GhSnapshot("me", 0,
-                [
-                    new GhPr("org/target", 42, "Ready", "alice", Draft: false, null, null, 0),
-                    new GhPr("org/target", 43, "Draft", "bob", Draft: true, null, null, 0),
-                    new GhPr("org/other", 99, "Other", "eve", Draft: false, null, null, 0),
-                ], [], 0, null));
 
             var engine = new RuleEngine(cfg, push,
                 new SessionMonitor(Microsoft.Extensions.Logging.Abstractions.NullLogger<SessionMonitor>.Instance),
@@ -280,7 +270,6 @@ public class RuleTests
                 new CalendarMonitor(cfg, Microsoft.Extensions.Logging.Abstractions.NullLogger<CalendarMonitor>.Instance),
                 new ObsMonitor(cfg, Microsoft.Extensions.Logging.Abstractions.NullLogger<ObsMonitor>.Instance),
                 new QuotaMonitor(Microsoft.Extensions.Logging.Abstractions.NullLogger<QuotaMonitor>.Instance),
-                gh,
                 new BatteryMonitor(Microsoft.Extensions.Logging.Abstractions.NullLogger<BatteryMonitor>.Instance),
                 new PingMonitor(), new AudioControl(),
                 Microsoft.Extensions.Logging.Abstractions.NullLogger<RuleEngine>.Instance);
@@ -290,10 +279,8 @@ public class RuleTests
             Assert.Equal(true, Shortcuts.State(lamp, push, null));
 
             push.Set("mic", JsonSerializer.SerializeToElement(true), null);
-            var seq = push.Seq;
             engine.Evaluate();
             Assert.Equal(true, Shortcuts.State(lamp, push, null));
-            Assert.Equal("org/target#42", push.Since(seq).Single(e => e.Kind == "notify").Data!.Value.GetProperty("text").GetString());
 
             engine.Pause(5);
             engine.Evaluate();
@@ -422,15 +409,6 @@ public class UsbDoctorTests
 
 public class UpdateServiceTests
 {
-    [Theory]
-    [InlineData("https://api.github.com/repos/ersinkoc/phonebox/releases/latest", true)]
-    [InlineData("https://API.github.com/repos/x/y/releases/assets/1", true)]
-    [InlineData("http://api.github.com/repos/x/y", false)]                      // never over plain HTTP
-    [InlineData("https://github.com/x/y/releases/download/v1/a.zip", false)]
-    [InlineData("https://api.github.com.evil.example/repos", false)]
-    [InlineData("https://release-assets.githubusercontent.com/x", false)]
-    [InlineData("not a url", false)]
-    public void TokenOnlyGoesToTheGitHubApi(string url, bool expected) => Assert.Equal(expected, UpdateService.IsGitHubApi(url));
 
     [Fact]
     public void TimeoutsAndHttpErrorsAreTransientButOurCancellationIsNot()

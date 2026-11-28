@@ -13,7 +13,7 @@ public sealed class ShortcutValueTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("phonebox-run-value-").FullName;
     private readonly PushStore _push;
-    private readonly AudioControl _audio = new(() => null);
+    private readonly AudioControl _audio = new();
 
     public ShortcutValueTests() => _push = new PushStore(NullLogger<PushStore>.Instance, Path.Combine(_dir, "push.json"));
 

@@ -490,29 +490,6 @@ test('an AMD or Intel GPU without vendor tools shows its temperature, power shar
     hot: 'Edge 52° · Memory 58°', hotMissing: 'needs LibreHardwareMonitor', temp: 'Hot spot 71° · Fan 42%' });
 });
 
-test('the GPU details widget shows the main card and the integrated one', async ({ page }) => {
-  const errors = watchErrors(page);
-  await page.goto('/panel/');
-  await page.evaluate(() => {
-    const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || 'null');
-    const pages = [{ id: 'gpus', title: 'GPUs', icon: '🎮', enabled: true, widgets: [
-      { id: 'g0', type: 'gpu', x: 0, y: 0, w: 6, h: 6, options: { adapter: '0' } },
-      { id: 'g1', type: 'gpu', x: 6, y: 0, w: 6, h: 6, options: { adapter: '1' } }] }];
-    localStorage.setItem('pb-demo-config', JSON.stringify({ ...(cfg || {}), pages, shortcuts: cfg?.shortcuts || [] }));
-  });
-  await page.reload();
-  const [main, igpu] = [page.locator('.w-gpu').nth(0), page.locator('.w-gpu').nth(1)];
-  await expect(main.locator('.s-name')).toHaveText('GeForce RTX 4080');
-  await expect(main.locator('.s-label')).toHaveText('NVIDIA');
-  await expect(main).toContainText('VRAM');
-  await expect(main).toContainText('/ 320 W');
-  await expect(main).toContainText('Driver 596.36');
-  await expect(igpu.locator('.s-label')).toHaveText('AMD · iGPU');
-  await expect(igpu).toContainText('GPU memory');
-  await expect(igpu).toContainText('% of limit');
-  expect(errors).toEqual([]);
-});
-
 test('portrait arranges the widgets in six columns', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/panel/');
@@ -618,7 +595,7 @@ test('the live preview does not enter unreachable night mode', async ({ page }) 
 test('rule options and page switching settings are there', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto('/settings/#rules');
-  await page.locator('#rulePresets button', { hasText: 'Review requested' }).click();
+  await page.locator('#rulePresets button', { hasText: 'Claude needs me at work' }).click();
   const rule = page.locator('#ruleList .rule').last();
   await expect(rule.locator('.ropts')).toHaveAttribute('open', '');
   await expect(rule.locator('.ropts summary')).toContainText('09:00-18:00');

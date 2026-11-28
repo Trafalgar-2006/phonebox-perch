@@ -3,10 +3,8 @@
 #pragma warning disable CS0618
 // _frame is only written by the Windows capture
 #pragma warning disable CS0649
-#if WINDOWS
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
-#endif
 
 namespace PhoneBox.Agent;
 
@@ -170,7 +168,6 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
         return pos;
     }
 
-#if WINDOWS
     private readonly Lock _gate = new();
     private readonly float[] _ring = new float[FftSize * 2];
     private readonly float[] _last = new float[FftSize];
@@ -334,9 +331,4 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
     }
 
     public void Dispose() => Stop();
-#else
-    private static bool Running => false;
-    private void Start() => log.LogDebug("spectrum: capturing the output device needs Windows");
-    public void Dispose() { }
-#endif
 }

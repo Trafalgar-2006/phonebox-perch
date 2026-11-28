@@ -15,24 +15,13 @@ namespace PhoneBox.Agent;
 public sealed record QuotaLimit(string Label, double Percent, long? ResetsAt, long? WindowSec, string Severity,
     string? ResetDescription = null, double? DeltaPercent = null, double? ExpectedPercent = null, bool? PaceOnTrack = null);
 
-public sealed record CodexUsage(string? Model, string? Effort, long? TotalInput, long? TotalCached,
-    long? TotalOutput, long? TotalReasoning, long? TotalTokens, long? LastInput, long? LastOutput,
-    long? ContextWindow, long UpdatedAt);
-
 public sealed record QuotaProvider(string Id, string Name, string Plan, IReadOnlyList<QuotaLimit> Limits,
-    string? Extra, long? UpdatedAt, string? Error, CodexUsage? Codex = null, string Source = "local");
+    string? Extra, long? UpdatedAt, string? Error, string Source = "local");
 
 /// <summary>
-/// Collects quota usage of AI subscriptions:
-///  - Claude: api.anthropic.com/api/oauth/usage with the OAuth token from ~/.claude/.credentials.json (on macOS, when
-///    that file doesn't exist or its token is missing or expired, the "Claude Code-credentials" item from the default
-///    keychain search list, normally the login Keychain, if its token expires later)
-///    (the endpoint behind Claude Code's /usage command). The token is only read and NEVER refreshed;
-///    Claude Code refreshes it itself (refreshing it here could break Claude Code's session).
-///  - Codex: live account quota through the signed-in Codex CLI app-server, with local session logs as fallback.
-///  - Antigravity: a running local server, or the signed-in agy CLI's structured /usage command.
-///  - Grok: cli-chat-proxy.grok.com with the bearer from ~/.grok/auth.json (GROK_HOME overrides that folder).
-///    The token is only read and never refreshed; the Grok CLI refreshes it itself.
+/// Collects the usage limits of the Claude subscription: api.anthropic.com/api/oauth/usage with the OAuth token from
+/// ~/.claude/.credentials.json (the endpoint behind Claude Code's /usage command). The token is only read and NEVER
+/// refreshed; Claude Code refreshes it itself (refreshing it here could break Claude Code's session).
 /// </summary>
 public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonitor> log) : BackgroundService
 {
@@ -97,10 +86,6 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     private Func<string?>? KeychainReader()
     {
         if (ReadKeychain is not null) return ReadKeychain;
-#if !WINDOWS
-        if (OperatingSystem.IsMacOS() && CredentialsPath == DefaultCredentialsPath)
-            return () => Sh.Run("security", "find-generic-password", "-s", "Claude Code-credentials", "-w")?.Trim();
-#endif
         return null;
     }
 
@@ -190,59 +175,19 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     }
 
     private volatile QuotaProvider? _claude;
-    private volatile QuotaProvider? _codex;
-    private volatile QuotaProvider? _codexLive;
-    private volatile string? _codexLiveError;
-    private volatile QuotaProvider? _antigravity;
     private long _claudeNextAt;           // wall-clock ms of the next Claude request
     private int _claudeFailures;          // consecutive failed requests, for the back-off
-    private long _nextCodexBar;
-    private long _nextAntigravity;
-    private volatile IReadOnlyList<QuotaProvider> _external = [];
-    private volatile QuotaOverview? _overview;
 
     /// <summary>Seeds quota state in unit tests without running background loops.</summary>
-    internal void SetStateForTest(QuotaProvider? claude = null, IReadOnlyList<QuotaProvider>? external = null, QuotaProvider? grok = null)
-    {
-        _claude = claude;
-        if (external is not null) _external = external;
-        if (grok is not null) _grok = grok;
-    }
+    internal void SetStateForTest(QuotaProvider? claude = null) => _claude = claude;
 
     public IReadOnlyList<QuotaProvider> Snapshot() => Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 
     /// <summary>The snapshot at <paramref name="now"/>; tests pass their own clock so windows roll the same way every day.</summary>
-    /// <summary>
-    /// Like <see cref="CodexBar.Select"/>, but a successful prepaid-only reading (a balance, no limits) counts as a
-    /// reading: it is not set aside for a failed or stale CodexBar answer. A fresh CodexBar reading still wins.
-    /// </summary>
-    internal static QuotaProvider? GrokSelect(QuotaProvider? local, QuotaProvider? external, long now)
-    {
-        var freshExternal = external is { Error: null, Limits.Count: > 0, UpdatedAt: { } updated } && now - updated <= CodexBar.FreshExternalMs;
-        if (!freshExternal && local is { Error: null, Limits.Count: 0, Extra: not null }) return local;
-        return CodexBar.Select(local, external, now);
-    }
+    internal IReadOnlyList<QuotaProvider> Snapshot(long now) =>
+        new[] { _claude }.OfType<QuotaProvider>().Concat(_extraClaudeView).Select(p => Rolled(p, now)).ToList();
 
-    internal IReadOnlyList<QuotaProvider> Snapshot(long now)
-    {
-        var external = _external;
-        var core = new[] { "claude", "codex", "antigravity", "grok" }
-            .Select(id => id switch
-            {
-                "codex" => CodexSnapshot(now, external.FirstOrDefault(p => p.Id == id)),
-                "claude" => CodexBar.Select(_claude, external.FirstOrDefault(p => p.Id == id), now),
-                "grok" => GrokSelect(_grok, external.FirstOrDefault(p => p.Id == id), now),
-                _ => CodexBar.Select(_antigravity, external.FirstOrDefault(p => p.Id == id), now),
-            })
-            .OfType<QuotaProvider>();
-        var extra = external
-            .Where(p => p.Id is not ("claude" or "codex" or "antigravity" or "grok"))
-            .Select(p => CodexBar.Select(null, p, now))
-            .OfType<QuotaProvider>();
-        return core.Concat(_extraClaudeView).Concat(extra).Select(p => Rolled(p, now)).ToList();
-    }
-
-    /// <summary>A window whose reset time has passed started over: the last reading (kept while the tool is not used) no longer applies.</summary>
+    /// <summary>A window whose reset time has passed started over: the last reading (kept while Claude is not used) no longer applies.</summary>
     private static QuotaProvider Rolled(QuotaProvider p, long now)
     {
         if (!p.Limits.Any(l => l.ResetsAt is { } r && r <= now)) return p;
@@ -250,130 +195,12 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
             ? l with { Percent = 0, ResetsAt = null, Severity = "normal", ResetDescription = null, DeltaPercent = null, ExpectedPercent = null, PaceOnTrack = null }
             : l).ToList();
         const string reached = "Limit reached";
-        var extra = p.Source != "codex-app-server" && p.Extra is { } x && x.StartsWith(reached, StringComparison.Ordinal) && !limits.Any(l => l.Percent >= 100)
+        var extra = p.Extra is { } x && x.StartsWith(reached, StringComparison.Ordinal) && !limits.Any(l => l.Percent >= 100)
             ? (x.Length > reached.Length + 3 ? x[(reached.Length + 3)..] : null) : p.Extra;
         return p with { Limits = limits, Extra = extra };
     }
 
-    /// <summary>Returns true when an enabled page shows a quota widget with cost overview enabled.</summary>
-    internal bool IsOverviewEnabled() => config?.Get().ShowQuotaOverview() == true;
-
-    /// <summary>Returns the current cost overview when enabled and still within the 1-hour freshness window.</summary>
-    public QuotaOverview? Overview() => Overview(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-
-    /// <summary>Returns the current cost overview evaluated at <paramref name="now"/>.</summary>
-    internal QuotaOverview? Overview(long now) => CodexBar.SelectOverview(_overview, IsOverviewEnabled(), now);
-
-    /// <summary>Grok is polled only while an enabled page shows Grok quotas. Unit tests without a config poll it.</summary>
-    internal bool IsGrokEnabled() => config is null || config.Get().ShowGrokQuota();
-
-    /// <summary>Returns true when live Codex CLI polling is opted in and an enabled page shows Codex quotas.</summary>
-    internal bool IsCodexLiveEnabled() => config is null
-        || (config.Get().CodexBar is { CodexLiveQuota: true } settings && settings.Providers.Contains("codex"));
-
-    internal const long CodexLiveIntervalMs = 180_000;
-    internal const long CodexLiveStaleMs = 360_000;
-
-    /// <summary>Exponential backoff for live Codex CLI failures: 2m, 4m, 8m, 16m, capped at 30m.</summary>
-    internal static long CodexLiveBackoffMs(int failures) =>
-        Math.Min(1_800_000L, 120_000L << Math.Clamp(failures - 1, 0, 4));
-
-    internal enum CodexLiveOutcome { Ok, Skipped, Failed }
-
-    /// <summary>
-    /// Periodically refreshes local/CodexBar quota providers, gated cost overview and opt-in live Codex quota in the background.
-    /// </summary>
-    protected override async Task ExecuteAsync(CancellationToken ct)
-    {
-        await Task.WhenAll(RunUsageLoopAsync(ct), RunOverviewLoopAsync(ct), RunCodexLiveLoopAsync(ct));
-    }
-
-    private async Task RunCodexLiveLoopAsync(CancellationToken ct)
-    {
-        long next = 0;
-        var failures = 0;
-        var wakes = Wake.Count;
-        while (!ct.IsCancellationRequested)
-        {
-            if (!IsCodexLiveEnabled())
-            {
-                _codexLive = null;
-                _codexLiveError = null;
-                failures = 0;
-                next = 0;
-            }
-            else if (Environment.TickCount64 >= next || Wake.Count != wakes)
-            {
-                wakes = Wake.Count;
-                var outcome = await RefreshCodexOnceAsync(CodexQuota.Find, CodexQuota.ReadAsync, ct);
-                if (outcome == CodexLiveOutcome.Ok)
-                {
-                    failures = 0;
-                    next = Environment.TickCount64 + CodexLiveIntervalMs;
-                }
-                else if (outcome == CodexLiveOutcome.Skipped)
-                {
-                    failures = 0;
-                    next = Environment.TickCount64 + 60_000;
-                }
-                else
-                {
-                    failures++;
-                    next = Environment.TickCount64 + CodexLiveBackoffMs(failures);
-                }
-            }
-            await Wake.Delay(TimeSpan.FromSeconds(5), ct);
-        }
-    }
-
-    private async Task RunOverviewLoopAsync(CancellationToken ct)
-    {
-        long next = 0;
-        var wakes = Wake.Count;
-        while (!ct.IsCancellationRequested)
-        {
-            if (!IsOverviewEnabled())
-            {
-                _overview = null;
-                next = 0;
-            }
-            else if (Environment.TickCount64 >= next || Wake.Count != wakes)
-            {
-                wakes = Wake.Count;
-                var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                var ok = await RefreshOverviewOnceAsync(() => ToolProcess.Find("codexbar"), CodexBar.ReadCostAsync, now, ct);
-                next = Environment.TickCount64 + (ok ? 1_200_000 : 300_000);
-            }
-            await Wake.Delay(TimeSpan.FromSeconds(5), ct);
-        }
-    }
-
-    /// <summary>Refreshes the cost overview once when enabled, expiring cached data after one hour without a successful refresh.</summary>
-    internal async Task<bool> RefreshOverviewOnceAsync(Func<string?> findTool,
-        Func<string, CancellationToken, Task<QuotaOverview?>> readCost, long now, CancellationToken ct)
-    {
-        if (!IsOverviewEnabled())
-        {
-            _overview = null;
-            return false;
-        }
-        QuotaOverview? latest = null;
-        var path = findTool();
-        if (path is not null)
-        {
-            try { latest = await readCost(path, ct); }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-            catch (Exception ex) { log.LogDebug("CodexBar cost: {Message}", ex.Message); }
-        }
-        if (latest is not null)
-        {
-            _overview = latest;
-            return true;
-        }
-        if (_overview is { } old && now - old.UpdatedAt > CodexBar.OverviewStaleMs)
-            _overview = null;
-        return false;
-    }
+    protected override Task ExecuteAsync(CancellationToken ct) => RunUsageLoopAsync(ct);
 
     /// <summary>
     /// The last successful Claude reading, so a restart (an update) or a stretch of 429s shows the last values with
@@ -410,63 +237,18 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
     private async Task RunUsageLoopAsync(CancellationToken ct)
     {
         LoadClaudeCache(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        var wakes = Wake.Count;
         while (!ct.IsCancellationRequested)
         {
-            // Capture before the poll so a /api/refresh during CodexBar/Claude work still ends the wait below.
+            // captured before the poll, so a /api/refresh during the request still ends the wait below
             var wake = Wake.Pending;
-            // /api/refresh (Wake.Now) must re-poll CodexBar; otherwise Cursor stays on a stale "No session" for up to 3 minutes.
-            if (Wake.Count != wakes)
-            {
-                wakes = Wake.Count;
-                _nextCodexBar = 0;
-            }
-            if (Environment.TickCount64 >= _nextCodexBar)
-            {
-                var path = ToolProcess.Find("codexbar");
-                try
-                {
-                    if (path is null)
-                        _external = _external.Select(p => p with { Error = "CodexBar is not installed" }).ToList();
-                    else
-                    {
-                        var latest = await CodexBar.ReadAsync(path, ct);
-                        _external = CodexBar.Merge(_external, latest, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-                    }
-                    // Keep the usual 3-minute interval even when Cursor fails persistently under launchd (avoids hammering Claude's rate-limited usage endpoint).
-                    _nextCodexBar = Environment.TickCount64 + 180_000;
-                }
-                catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-                catch (Exception ex)
-                {
-                    log.LogDebug("CodexBar: {Message}", ex.Message);
-                    // Do not wipe last-good limits — only mark an error when there is nothing to show.
-                    _external = _external.Select(p => p.Limits.Count > 0 ? p : p with { Error = "CodexBar refresh failed" }).ToList();
-                    _nextCodexBar = Environment.TickCount64 + 60_000;
-                }
-            }
-            CodexTick();
-
-            if (Environment.TickCount64 >= _nextAntigravity)
-            {
-                var ok = await RefreshAntigravity(ct);
-                _nextAntigravity = Environment.TickCount64 + (ok ? 60_000 : 30_000);
-            }
-
             try
             {
                 await ClaudeTickAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct);
                 await ExtraClaudeTickAsync(config?.Get().Claude.ExtraCredentialDirs ?? [], DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-            catch (Exception ex) { log.LogWarning("claude quota: {Msg}", ex.Message); } // never end the loop for Codex, Antigravity and Grok
-            try { await GrokTickAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct); }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-            catch (Exception ex) { log.LogWarning("grok quota: {Msg}", ex.Message); }
-            // Zero when the CodexBar deadline has already passed (do not sleep another 30 s); otherwise min(30 s, remaining).
-            var untilCodex = Math.Max(0L, _nextCodexBar - Environment.TickCount64);
-            var wait = TimeSpan.FromMilliseconds(Math.Min(30_000L, untilCodex));
-            await Wake.Delay(wait, ct, wake);
+            catch (Exception ex) { log.LogWarning("claude quota: {Msg}", ex.Message); }
+            await Wake.Delay(TimeSpan.FromSeconds(30), ct, wake);
         }
     }
 
@@ -889,201 +671,6 @@ public sealed partial class QuotaMonitor(ConfigStore config, ILogger<QuotaMonito
 
     [GeneratedRegex(@"max_(\d+x)")]
     private static partial Regex MaxTier();
-
-    // ------------------------------------------------------------------ Codex
-    /// <summary>Codex's session logs (read only). Tests point it at a folder of their own.</summary>
-    internal string CodexSessionsRoot { get; init; } = Path.Combine(Home, ".codex", "sessions");
-
-    /// <summary>One pass of the usage loop for Codex.</summary>
-    internal void CodexTick()
-    {
-        try { _codex = ReadCodex(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && _codex is { Limits.Count: > 0 })
-        {
-            log.LogDebug("codex quota: {Msg}", ex.Message); // the log is busy for a moment; it's read again in 30 s
-        }
-        catch (Exception ex) { _codex = Fail("codex", "Codex", ex.Message); }
-    }
-
-    /// <summary>Refresh account-wide quota without creating a thread or inference turn.</summary>
-    internal Task<CodexLiveOutcome> RefreshCodexOnceAsync(Func<string?> findTool,
-        Func<string, CancellationToken, Task<QuotaProvider>> read, CancellationToken ct) =>
-        RefreshCodexOnceAsync(findTool, read, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct);
-
-    internal async Task<CodexLiveOutcome> RefreshCodexOnceAsync(Func<string?> findTool,
-        Func<string, CancellationToken, Task<QuotaProvider>> read, long now, CancellationToken ct)
-    {
-        try
-        {
-            if (!IsCodexLiveEnabled())
-            {
-                _codexLive = null;
-                _codexLiveError = null;
-                return CodexLiveOutcome.Skipped;
-            }
-            var external = _external.FirstOrDefault(p => p.Id == "codex");
-            if (external is { Error: null, Limits.Count: > 0, UpdatedAt: { } updated } && now - updated <= 600_000)
-            {
-                _codexLiveError = null;
-                return CodexLiveOutcome.Skipped;
-            }
-            var path = findTool();
-            if (path is null)
-            {
-                _codexLiveError = "Codex CLI is not installed";
-                _codexLive = null;
-                return CodexLiveOutcome.Failed;
-            }
-            _codexLive = await read(path, ct);
-            _codexLiveError = null;
-            return CodexLiveOutcome.Ok;
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception ex)
-        {
-            log.LogDebug("codex live quota: {Message}", ex.Message);
-            _codexLive = null;
-            _codexLiveError = "Live Codex quota unavailable";
-            return CodexLiveOutcome.Failed;
-        }
-    }
-
-    internal QuotaProvider? CodexSnapshot(long now, QuotaProvider? external = null)
-    {
-        var local = _codex;
-        if (!IsCodexLiveEnabled())
-            return CodexBar.Select(local, external, now);
-        var live = _codexLive;
-        var fresh = live is { Error: null, Limits.Count: > 0, UpdatedAt: { } at } && now - at <= CodexLiveStaleMs;
-        var direct = fresh ? live! with { Codex = local?.Codex } : local;
-        var selected = CodexBar.Select(direct, external, now);
-        if (selected?.Source is "codex-app-server" or "codexbar") return selected;
-        var error = _codexLiveError ?? (live is not null && !fresh ? "Live Codex quota is stale" : null);
-        if (error is null) return selected;
-        return selected is { Limits.Count: > 0 }
-            ? selected with { Error = error + "; showing local session snapshot" }
-            : selected is not null ? selected with { Error = error } : Fail("codex", "Codex", error);
-    }
-
-    private QuotaProvider? ReadCodex()
-    {
-        var root = CodexSessionsRoot;
-        if (!Directory.Exists(root)) return null;
-
-        var files = new DirectoryInfo(root).EnumerateFiles("rollout-*.jsonl", SearchOption.AllDirectories);
-        foreach (var f in files.OrderByDescending(f => f.LastWriteTimeUtc).Take(5))
-        {
-            var line = LastLineWith(f.FullName, "\"rate_limits\"");
-            if (line is null) continue;
-            using var doc = JsonDocument.Parse(line);
-            if (!doc.RootElement.TryGetProperty("payload", out var p) || !p.TryGetProperty("rate_limits", out var rl)
-                || rl.ValueKind != JsonValueKind.Object) continue;
-
-            var limits = new List<QuotaLimit>();
-            foreach (var key in new[] { "primary", "secondary" })
-            {
-                if (!rl.TryGetProperty(key, out var w) || w.ValueKind != JsonValueKind.Object) continue;
-                var mins = (long)(Num(w, "window_minutes") ?? 0);
-                var label = mins switch { 300 => "5-hour", 10080 => "Weekly", >= 1440 => $"{mins / 1440}-day", > 0 => $"{mins / 60}-hour", _ => key };
-                var resets = w.TryGetProperty("resets_at", out var r) && r.TryGetInt64(out var ra) ? ra * 1000
-                    : Num(w, "resets_in_seconds") is { } rs ? new DateTimeOffset(f.LastWriteTimeUtc).ToUnixTimeMilliseconds() + (long)(rs * 1000) : (long?)null;
-                var pct = Num(w, "used_percent") ?? 0;
-                limits.Add(new QuotaLimit(label, pct, resets, mins > 0 ? mins * 60 : null, pct >= 95 ? "critical" : pct >= 80 ? "warning" : "normal"));
-            }
-
-            string? extra = null;
-            if (rl.TryGetProperty("credits", out var cr) && cr.ValueKind == JsonValueKind.Object)
-            {
-                if (cr.TryGetProperty("unlimited", out var u) && u.ValueKind == JsonValueKind.True) extra = "Credits: unlimited";
-                else if (cr.TryGetProperty("has_credits", out var has) && has.ValueKind == JsonValueKind.True
-                    && Str(cr, "balance") is { } b && double.TryParse(b, NumberStyles.Float, CultureInfo.InvariantCulture, out var bal))
-                    extra = "Credits: " + bal.ToString("#,0", CultureInfo.InvariantCulture);
-                else if (has.ValueKind == JsonValueKind.False) extra = "Credits not enabled";
-            }
-            var reached = limits.Any(l => l.Percent >= 100)
-                || rl.TryGetProperty("rate_limit_reached_type", out var reachedType) && reachedType.ValueKind == JsonValueKind.String
-                || rl.TryGetProperty("spend_control_reached", out var spend) && spend.ValueKind == JsonValueKind.True;
-            if (reached) extra = string.IsNullOrEmpty(extra) ? "Limit reached" : "Limit reached · " + extra;
-            var plan = Str(rl, "plan_type") is { Length: > 0 } pt ? char.ToUpper(pt[0]) + pt[1..] : "Codex";
-            return new QuotaProvider("codex", "Codex", plan, limits, extra,
-                new DateTimeOffset(f.LastWriteTimeUtc).ToUnixTimeMilliseconds(), null, ReadCodexUsage(f.FullName));
-        }
-        return new QuotaProvider("codex", "Codex", "Codex", [], null, null, "No quota data in recent sessions");
-    }
-
-    private static CodexUsage? ReadCodexUsage(string path)
-    {
-        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var fileLen = fs.Length;
-        var len = Math.Min(fileLen, 1 << 20);
-        fs.Seek(fileLen - len, SeekOrigin.Begin); // from the length read above: an append since then must not shift the window past a record minIndex trusts
-        var buf = new byte[len];
-        fs.ReadExactly(buf);
-        var lines = Encoding.UTF8.GetString(buf).Split('\n');
-        var minIndex = fileLen > len ? 1 : 0;
-        if (minIndex == 0 && lines.Length > 0) lines[0] = lines[0].TrimStart('\uFEFF');
-        string? model = null, effort = null;
-        JsonElement? info = null;
-        long updatedAt = new DateTimeOffset(File.GetLastWriteTimeUtc(path)).ToUnixTimeMilliseconds();
-        for (var i = lines.Length - 1; i >= minIndex && (info is null || model is null); i--)
-        {
-            var line = lines[i];
-            if (!line.Contains("\"token_count\"") && !line.Contains("\"turn_context\"")) continue;
-            try
-            {
-                using var doc = JsonDocument.Parse(line);
-                var root = doc.RootElement;
-                if (!root.TryGetProperty("payload", out var payload)) continue;
-                if (info is null && Str(payload, "type") == "token_count"
-                    && payload.TryGetProperty("info", out var tokenInfo) && tokenInfo.ValueKind == JsonValueKind.Object)
-                {
-                    info = tokenInfo.Clone();
-                    if (DateTimeOffset.TryParse(Str(root, "timestamp"), out var timestamp)) updatedAt = timestamp.ToUnixTimeMilliseconds();
-                }
-                if (model is null && root.TryGetProperty("type", out var type) && type.GetString() == "turn_context")
-                {
-                    model = Str(payload, "model");
-                    effort = Str(payload, "effort");
-                }
-            }
-            catch (JsonException) { /* partial line at the start of the tail */ }
-        }
-        if (info is null && model is null) return null;
-        var token = info ?? default;
-        var total = token.ValueKind == JsonValueKind.Object && token.TryGetProperty("total_token_usage", out var t) ? t : default;
-        var last = token.ValueKind == JsonValueKind.Object && token.TryGetProperty("last_token_usage", out var l) ? l : default;
-        return new CodexUsage(model, effort, Long(total, "input_tokens"), Long(total, "cached_input_tokens"),
-            Long(total, "output_tokens"), Long(total, "reasoning_output_tokens"), Long(total, "total_tokens"),
-            Long(last, "input_tokens"), Long(last, "output_tokens"), Long(token, "model_context_window"), updatedAt);
-    }
-
-    /// <summary>
-    /// Reads the last 1 MB of a file and returns the last complete JSON line containing the given text. A line cut off
-    /// mid-write (Codex stopped, or the file read while it appends) is skipped for the one before it.
-    /// </summary>
-    private static string? LastLineWith(string path, string needle)
-    {
-        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var fileLen = fs.Length;
-        var len = Math.Min(fileLen, 1 << 20);
-        fs.Seek(fileLen - len, SeekOrigin.Begin); // from the length read above: an append since then must not shift the window past a record minIndex trusts
-        var buf = new byte[len];
-        fs.ReadExactly(buf);
-        var lines = Encoding.UTF8.GetString(buf).Split('\n');
-        var minIndex = fileLen > len ? 1 : 0;
-        if (minIndex == 0 && lines.Length > 0) lines[0] = lines[0].TrimStart('﻿'); // the first line may be partial when reading a tail slice
-        for (var i = lines.Length - 1; i >= minIndex; i--)
-        {
-            if (!lines[i].Contains(needle) || !lines[i].Contains("\"primary\"")) continue;
-            try
-            {
-                using var _ = JsonDocument.Parse(lines[i]);
-                return lines[i];
-            }
-            catch (JsonException) { }
-        }
-        return null;
-    }
 
     // ------------------------------------------------------------------ helpers
     private static QuotaProvider Fail(string id, string name, string msg) => new(id, name, name, [], null, null, msg);

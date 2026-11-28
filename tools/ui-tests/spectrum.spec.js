@@ -87,14 +87,6 @@ test('spectrum bars on another page do not keep the agent capturing', async ({ p
   expect(await asks(page, [{ id: 'one', title: 'One', widgets: [clock] }, { id: 'two', title: 'Two', widgets: [spec] }])).toBe(0);
 });
 
-test('spectrum bars in a hidden Smart Stack card do not keep the agent capturing', async ({ page }) => {
-  const stack = { id: 's', type: 'stack', x: 0, y: 0, w: 12, h: 6, options: { interval: 0, widgets: [{ type: 'clock' }, { type: 'spectrum' }] } };
-  expect(await asks(page, [{ id: 'one', title: 'One', widgets: [stack] }])).toBe(0);
-  // shown once its card is chosen
-  await page.getByRole('button', { name: 'spectrum', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => window.__asks)).toBeGreaterThan(0);
-});
-
 test('spectrum bars under the night screen stop asking', async ({ page }) => {
   expect(await asks(page, [{ id: 'one', title: 'One', widgets: [spec] }])).toBeGreaterThan(0);
   await page.evaluate(() => document.body.classList.add('night'));

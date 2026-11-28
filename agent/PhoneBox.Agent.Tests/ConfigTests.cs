@@ -6,22 +6,6 @@ using Xunit;
 /// <summary>Config normalization: templates, the pre-0.6.2 page migration, grid limits, ids and what the phone sees.</summary>
 public class ConfigTests
 {
-    [Fact]
-    public void NullOrMissingSteamApiKeyKeepsStoredKeyButEmptyCanClearIt()
-    {
-        var proposed = JsonSerializer.Deserialize<AgentConfig>("{}", ConfigStore.ReadOpts)!;
-        Assert.True(ConfigStore.PreserveSteamApiKey(proposed, "stored-secret"));
-        Assert.Equal("stored-secret", proposed.Steam.ApiKey);
-
-        proposed = JsonSerializer.Deserialize<AgentConfig>("{\"steam\":{\"apiKey\":null}}", ConfigStore.ReadOpts)!;
-        Assert.True(ConfigStore.PreserveSteamApiKey(proposed, "stored-secret"));
-        Assert.Equal("stored-secret", proposed.Steam.ApiKey);
-
-        proposed.Steam.ApiKey = "";
-        Assert.False(ConfigStore.PreserveSteamApiKey(proposed, "stored-secret"));
-        Assert.Equal("", proposed.Steam.ApiKey);
-        Assert.False(ConfigStore.PreserveSteamApiKey(proposed, null));
-    }
 
     private static AgentConfig Load(string json)
     {
@@ -415,7 +399,7 @@ public class ConfigTests
         Assert.False(Load("{}").Display.TabletRows);
         Assert.True(Load("""{ "display": { "tabletRows": true } }""").Display.TabletRows);
         // the default files are embedded in the agent, not copied next to the tests
-        foreach (var name in new[] { "config.default.json", "config.default.linux.json", "config.default.macos.json" })
+        foreach (var name in new[] { "config.default.json" })
         {
             using var stream = typeof(AgentConfig).Assembly.GetManifestResourceStream(name);
             Assert.NotNull(stream);
@@ -435,32 +419,13 @@ public class ConfigTests
     public void ThePhoneNeverSeesCommands()
     {
         var c = Load("""
-        { "pages": [ { "id": "p", "title": "P", "widgets": [ { "type": "command", "x": 0, "y": 0, "w": 3, "h": 2, "options": { "command": "secret-script.ps1", "commandUnix": "secret-unix.sh", "future": "secret-x", "title": "T" } } ] } ],
-          "shortcuts": [ { "id": "s", "label": "S", "cmd": "secret.exe", "args": "--token abc" } ] }
+        { "pages": [ { "id": "p", "title": "P", "widgets": [ { "type": "shortcuts", "x": 0, "y": 0, "w": 3, "h": 2 } ] } ],
+          "shortcuts": [ { "id": "s", "label": "Launch", "cmd": "secret.exe", "args": "--token abc" } ] }
         """);
         var json = JsonSerializer.Serialize(c.ToPublic());
         Assert.DoesNotContain("secret", json);
         Assert.DoesNotContain("--token", json);
-        Assert.Contains("\"T\"", json);
-    }
-
-    // The Home Assistant dashboard widget opens the server from the phone: the phone gets the address, only while one of
-    // its pages has such a widget (also inside a Smart Stack), and never the token.
-    [Theory]
-    [InlineData("""{ "type": "hadash", "x": 0, "y": 0, "w": 12, "h": 6 }""", true)]
-    [InlineData("""{ "type": "stack", "x": 0, "y": 0, "w": 6, "h": 3, "options": { "widgets": [ { "id": "a", "type": "hadash" } ] } }""", true)]
-    [InlineData("""{ "type": "ha", "x": 0, "y": 0, "w": 6, "h": 3 }""", false)]
-    public void ThePhoneGetsTheHomeAssistantAddressOnlyForADashboardWidget(string widget, bool sent)
-    {
-        var c = Load($$"""
-        { "homeAssistant": { "url": "http://192.168.1.10:8123", "token": "secret-ha-token" },
-          "pages": [ { "id": "p", "title": "P", "widgets": [ {{widget}} ] } ] }
-        """);
-        var pub = JsonSerializer.SerializeToElement(c.ToPublic(), ConfigStore.WriteOpts);
-        Assert.DoesNotContain("secret-ha-token", pub.GetRawText());
-        var ha = pub.TryGetProperty("homeAssistant", out var x) ? x : default;
-        if (sent) Assert.Equal("http://192.168.1.10:8123", ha.GetProperty("url").GetString());
-        else Assert.True(ha.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined);
+        Assert.Contains("\"Launch\"", json);
     }
 
     // Some Android versions cannot find a .local name (mDNS) in a WebView: the phone may also try the addresses the name
@@ -478,36 +443,6 @@ public class ConfigTests
     [Fact]
     public void ALocalNameThatCannotBeFoundHasNoAlternatives() =>
         Assert.Empty(HaAddress.Alternatives("http://nowhere.local:8123", _ => []));
-
-    // The dashboard widget signs in with Home Assistant's own sign-in: the phone gets the server's address, never the token.
-    [Fact]
-    public void TheDashboardWidgetNeverGetsTheToken()
-    {
-        var c = Load("""
-        { "homeAssistant": { "url": "http://192.168.1.10:8123", "token": "secret-ha-token" },
-          "pages": [ { "id": "p", "title": "P", "widgets": [ { "id": "d", "type": "hadash", "x": 0, "y": 0, "w": 12, "h": 6 } ] } ] }
-        """);
-        var pub = JsonSerializer.Serialize(c.ToPublic());
-        Assert.Contains("192.168.1.10:8123", pub);
-        Assert.DoesNotContain("secret-ha-token", pub);
-    }
-
-    // A user name or password written into the address stays on the computer too.
-    [Theory]
-    [InlineData("http://alice:secret-pass@ha.example.com:8123", "http://ha.example.com:8123")]
-    [InlineData("https://alice@ha.example.com/", "https://ha.example.com")]
-    [InlineData("http://192.168.1.10:8123", "http://192.168.1.10:8123")]
-    [InlineData("ftp://ha.example.com", null)]
-    public void TheDashboardWidgetGetsTheAddressWithoutUserInfo(string url, string? expected)
-    {
-        var c = Load($$"""
-        { "homeAssistant": { "url": "{{url}}" },
-          "pages": [ { "id": "p", "title": "P", "widgets": [ { "id": "d", "type": "hadash", "x": 0, "y": 0, "w": 12, "h": 6 } ] } ] }
-        """);
-        var ha = JsonSerializer.SerializeToElement(c.ToPublic()).GetProperty("homeAssistant");
-        Assert.Equal(expected, ha.GetProperty("url").GetString());
-        Assert.DoesNotContain("alice", ha.ToString());
-    }
 
     [Fact]
     public void ThePhoneLearnsWhichShortcutPicturesAreUploads()
@@ -784,23 +719,20 @@ public class ConfigConcurrencyTests
         {
             Assert.Equal("auto", s.Get().Display.Language);
 
-            Assert.Null(s.Save("""{"display":{"language":"tr"}}"""));
-            Assert.Equal("tr", s.Get().Display.Language);
+            Assert.Null(s.Save("""{"display":{"language":"en"}}"""));
+            Assert.Equal("en", s.Get().Display.Language);
             var pub = JsonSerializer.Serialize(s.Get().ToPublic(), ConfigStore.WriteOpts);
             using var doc = JsonDocument.Parse(pub);
-            Assert.Equal("tr", doc.RootElement.GetProperty("display").GetProperty("language").GetString());
+            Assert.Equal("en", doc.RootElement.GetProperty("display").GetProperty("language").GetString());
         }
         finally { File.Delete(path); File.Delete(path + ".bak"); }
     }
 
     [Theory]
-    [InlineData("\"TR\"", "tr")]       // any case
-    [InlineData("\" de \"", "de")]     // stray spaces
-    [InlineData("\"vi\"", "vi")]       // added after the list was first written (#177)
-    [InlineData("\"pt-BR\"", "pt-BR")] // distinct from pt; casing must survive the round trip, i18n.js looks it up by exact code
-    [InlineData("\"pt-br\"", "pt-BR")] // any case still normalizes to the canonical pt-BR, not a lowercase copy
-    [InlineData("\"zh-hant\"", "zh-Hant")]
-    [InlineData("\"AR\"", "ar")]
+    [InlineData("\"EN\"", "en")]       // any case
+    [InlineData("\" en \"", "en")]     // stray spaces
+    [InlineData("\"tr\"", "auto")]     // a language the panel no longer ships (English only)
+    [InlineData("\"pt-BR\"", "auto")]
     [InlineData("\"xx\"", "auto")]     // a language PhoneBox does not have
     [InlineData("null", "auto")]
     [InlineData("\"\"", "auto")]

@@ -89,5 +89,77 @@ test('a dictation too long to type whole is not sent cut short', async ({ page }
 
 test('dictation in a browser or an older app says to update', async ({ page }) => {
   await layout(page, { control: true }, { app: false });
-  await expect(page.locator('.dc-note')).toHaveText('Update the PhoneBox app to dictate');
+  await expect(page.locator('.dc-note')).toHaveText('Update the Perch app to dictate');
+});
+
+// The keyboard: what the phone's keyboard writes is typed on the computer as it is written. Each change of the field goes
+// out as Backspaces for what it lost and the text it gained; replaying them gives what the computer's app holds.
+const onComputer = (page) => page.evaluate(() => {
+  const text = [];
+  for (const [url] of window.__posts) {
+    const q = new URLSearchParams(url.split('?')[1]);
+    if (q.has('back')) { text.splice(text.length - Number(q.get('back'))); text.push(...Array.from(q.get('typed') || '')); }
+    if (q.has('key')) text.push(`[${q.get('key')}]`);
+  }
+  return text.join('');
+});
+
+test('the keyboard types as the field changes, autocorrect and edits included', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await layout(page, { control: true, keyboard: true });
+  const field = page.locator('.kb-field');
+  await field.pressSequentially('helo');
+  // the keyboard's autocorrect replaces the word as the space goes in
+  await field.evaluate((f) => { f.value = 'hello '; f.dispatchEvent(new Event('input', { bubbles: true })); });
+  await field.pressSequentially('world  ok');
+  await expect.poll(() => onComputer(page)).toBe('hello world  ok'); // spaces as written, none added
+  // an edit in the middle (the caret moved in the field) retypes what follows it
+  await field.evaluate((f) => { f.value = 'hello there world  ok'; f.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect.poll(() => onComputer(page)).toBe('hello there world  ok');
+  // Enter presses Enter after the text and starts the field afresh
+  await field.press('Enter');
+  await expect.poll(() => onComputer(page)).toBe('hello there world  ok[enter]');
+  await expect(field).toHaveValue('');
+  // nothing went out as dictation: no trailing space, no text= request
+  expect(await page.evaluate(() => window.__posts.filter(([u]) => u.includes('text=')).length)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('the keyboard row presses keys, and Ctrl / Alt / Shift / Win hold for the next one', async ({ page }) => {
+  await layout(page, { control: true, keyboard: true });
+  const field = page.locator('.kb-field');
+  const key = (name) => page.locator(`.kb-key[aria-label="${name}"]`);
+  await field.pressSequentially('ab');
+  await key('left').click();
+  await key('ctrl').click();
+  await expect(key('ctrl')).toHaveClass(/on/);
+  await field.pressSequentially('c'); // a letter with Ctrl held is Ctrl + C, not a "c"
+  await expect(key('ctrl')).not.toHaveClass(/on/);
+  await key('shift').click();
+  await key('tab').click();
+  await field.press('Backspace'); // the field is empty: Backspace erases on the computer
+  await field.press('Control+v'); // a hardware keyboard's own Ctrl
+  await expect.poll(() => onComputer(page)).toBe('ab[left][ctrl+c][shift+tab][backspace][ctrl+v]');
+  await expect(field).toHaveValue('');
+});
+
+test('a click on the trackpad starts the keyboard afresh, so its later edits never reach other text', async ({ page }) => {
+  await layout(page, { control: true, keyboard: true });
+  const field = page.locator('.kb-field');
+  await field.pressSequentially('abc');
+  await expect.poll(() => onComputer(page)).toBe('abc');
+  await page.evaluate(() => document.dispatchEvent(new Event('pb:pointer')));
+  await expect(field).toHaveValue('');
+  await field.pressSequentially('d');
+  await field.press('Backspace'); // erases the "d" only: the field had nothing else
+  await expect.poll(() => page.evaluate(() => window.__posts.at(-1)?.[0])).toContain('back=1');
+  await expect.poll(() => onComputer(page)).toBe('abc');
+});
+
+test('the keyboard without its switch types nothing', async ({ page }) => {
+  await layout(page, { keyboard: true });
+  await expect(page.locator('.kb-field')).toBeDisabled();
+  await expect(page.locator('.kb-key').first()).toBeDisabled();
+  await expect(page.locator('.kb-field')).toHaveAttribute('placeholder', /Type the text on the computer/);
+  expect(await page.evaluate(() => window.__posts)).toEqual([]);
 });

@@ -268,7 +268,6 @@ public sealed partial class DiscordMonitor
 
         async Task ShowDiscordAsync()
         {
-#if WINDOWS
             try
             {
                 // the build this agent talks to first: that is where Discord opened the picker
@@ -283,7 +282,7 @@ public sealed partial class DiscordMonitor
                     // In the tray it has no window to raise: starting it again from its own Update.exe shows the running
                     // one (Discord stays single-instance). A fixed path; nothing from the request.
                     var update = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), folder, "Update.exe");
-                    if (!File.Exists(update)) return;
+                    if (!File.Exists(update) || SideEffects.Blocked) return;
                     var start = new ProcessStartInfo(update) { UseShellExecute = false, CreateNoWindow = true };
                     start.ArgumentList.Add("--processStart");
                     start.ArgumentList.Add(process + ".exe");
@@ -299,7 +298,6 @@ public sealed partial class DiscordMonitor
                 }
             }
             catch (Exception ex) { log.LogInformation("discord: could not bring Discord forward ({Msg})", ex.Message); }
-#endif
         }
 
         DiscordShareError? Refusal()
