@@ -1,0 +1,8 @@
+{
+  // Perch: the Android app is built from the command line (gradlew assembleRelease); the IDE only needs syntax help.
+  // These keep the Java/Gradle extensions from importing the android/ project (about 1 GB of Java processes).
+  "java.server.launchMode": "LightWeight",
+  "java.import.gradle.enabled": false,
+  "java.gradle.buildServer.enabled": "off",
+  "gradle.autoDetect": "off"
+}

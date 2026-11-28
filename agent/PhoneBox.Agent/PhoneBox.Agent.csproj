@@ -16,6 +16,9 @@
     <Description>PhoneBox desktop agent: feeds the PhoneBox Android desk panel over USB or Wi-Fi.</Description>
     <Version>0.9.32</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- a tray app serving one panel: workstation GC (one heap), not the Web SDK's server GC (a heap per core) -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>
