@@ -999,6 +999,8 @@
       's.kiosk.lockPhoneWithShortcut': 'Sleep the phone with the Lock shortcut: also turn the phone screen off whenever the Lock shortcut is run (ADB required)',
       's.claude.shareConversation': 'Show the conversation on the phone (tap a Claude Code session to see its recent messages and steps; these are your prompts and Claude\'s replies, sent only to your phone)',
       's.claude.replyOnStop': 'Reply from the phone when Claude Code finishes a turn. A reply is an instruction Claude Code acts on, running tools under the permission mode of the session, as if you typed it in the terminal. The session waits until you answer, tap Done or the time runs out.',
+      's.claude.answerQuestions': 'Answer Claude Code\'s questions on the phone: a question with one set of choices shows them as buttons, and your pick goes back to Claude Code. Other questions are answered on the PC.',
+      's.claude.typedAnswers': 'Also type your own answer on the phone. A typed answer is text Claude Code acts on, running tools under the permission mode of the session, as if you typed it in the terminal.',
       's.bridge.title': 'Phone bridge',
       's.bridge.hint': 'Share what you copy between this Mac and the paired phone (off by default). The text goes only to your own phone over the Perch link and is not stored. The Perch app has its own Phone bridge switch, and both must be on.',
       's.bridge.clipboard': 'Share the clipboard with the phone (plain text, both ways)',
