@@ -67,6 +67,9 @@ internal interface IDeckNative : IDisposable
     bool Session(string id, int? volume, bool? muted);
     bool DefaultDevice(string id, int? role = null);
     IReadOnlyList<DeckMonitor> Monitors();
+    /// <summary>The monitors; with <paramref name="brightness"/> false their brightness is not asked for (it reads as
+    /// null), for a backend where that read talks to the monitor itself (DDC/CI on Windows).</summary>
+    IReadOnlyList<DeckMonitor> Monitors(bool brightness) => Monitors();
     bool Brightness(string id, int value);
     IReadOnlyList<DeckItem> PowerPlans();
     Task<bool> PlatformAction(string kind, string target, string? argument, int value, CancellationToken ct);
