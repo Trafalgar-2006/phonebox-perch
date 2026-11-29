@@ -108,6 +108,9 @@
       'panel.valueRefused': 'The PC refused this number',
       'panel.rulesPausedUntil': 'Rules paused until {time} · resume',
       'panel.pauseRules1h': 'Pause rules 1 h',
+      'panel.aod': 'AOD',
+      'panel.aodExit': 'Exit AOD',
+      'panel.aodHint': 'Always-on display: the clock and the weather, kept on until you turn it off',
       'panel.needsInput': 'needs input',
       'panel.sessionFinished': '{name} finished',
 
