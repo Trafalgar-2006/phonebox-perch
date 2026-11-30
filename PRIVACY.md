@@ -161,6 +161,10 @@ Last updated: 2026-11-26 (PhoneBox 0.9.30).
   entries at least two minutes old. Notification contents stay out of the phone's log and storage. If you enable
   `PhoneBoxBridge` debug logging with adb, the phone can log app package names and call flags, including for skipped calls.
   Until you turn the switch on, the app does not even appear in Android's Notification access list.
+- **Listening to the computer's sound on the phone** (Listen to PC audio): off until **Allow PC audio listening** is
+  turned on in the desktop settings, and then only while you start it on the phone. The agent streams what one output
+  plays, the one picked under **Settings › Control Deck › Output to listen to** (the default output unless one is
+  picked), through loopback, to that phone only, over your USB or Wi-Fi connection. Nothing is recorded or kept.
 - **Sound for the Spectrum bars widget** (Windows): while an enabled page with the widget is on the phone's screen,
   the agent captures what the default output device plays, analyzes it in memory and sends only 48 loudness levels
   per frame to the phone. Audio is never stored or sent; capture stops a few seconds after the widget leaves the

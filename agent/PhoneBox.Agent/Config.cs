@@ -820,6 +820,8 @@ public sealed partial class ConfigStore(string path)
         c.Night ??= new();
         c.Controls ??= new();
         c.Controls.Actions ??= [];
+        // kept at any length: a wrong id must fail as unavailable, never turn into "" (the default output)
+        c.Controls.ListenDevice = (c.Controls.ListenDevice ?? "").Trim();
         c.Controls.Profiles ??= [];
         c.Controls.Actions = c.Controls.Actions.Where(a => a is not null && !string.IsNullOrWhiteSpace(a.Id)).DistinctBy(a => a.Id).Take(512).ToList();
         foreach (var action in c.Controls.Actions) { action.Target ??= ""; action.Kind ??= "shortcut"; action.Label ??= action.Id; }
@@ -1299,4 +1301,19 @@ internal sealed class OptInBoolJsonConverter : JsonConverter<bool>
 
     public override void Write(Utf8JsonWriter writer, bool value, JsonSerializerOptions options) =>
         writer.WriteBooleanValue(value);
+}
+
+/// <summary>A string setting whose hand-edited non-string value (a number, a boolean, null) reads as empty.</summary>
+internal sealed class LenientStringJsonConverter : JsonConverter<string>
+{
+    public override bool HandleNull => true;
+
+    public override string Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String) return reader.GetString() ?? "";
+        reader.Skip();
+        return "";
+    }
+
+    public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(value);
 }

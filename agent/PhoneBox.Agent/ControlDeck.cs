@@ -667,18 +667,54 @@ public sealed partial class ControlDeck : BackgroundService
     {
         if (!_config.Get().Controls.AllowListening || !OperatingSystem.IsWindows()) { response.StatusCode = 403; return; }
         if (!await _listeners.WaitAsync(0, ct)) { response.StatusCode = 429; return; }
+        var device = ChosenOutput(_config.Get());
+        bool StillWanted() { var now = _config.Get(); return now.Controls.AllowListening && ChosenOutput(now) == device; }
+        // turning the opt-in off, or choosing another output ends the capture within a second, also
+        // while no packet arrives (a capture that stalls)
+        using var listening = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var watch = Task.Run(async () =>
+        {
+            try
+            {
+                while (!listening.IsCancellationRequested)
+                {
+                    await Task.Delay(ListenCheckMs, listening.Token);
+                    if (!StillWanted()) { listening.Cancel(); return; }
+                }
+            }
+            catch (OperationCanceledException) { }
+        });
         try
         {
             response.ContentType = "application/x-ndjson";
-            await foreach (var packet in _native.Listen(ct))
+            await foreach (var packet in _native.Listen(device, listening.Token).WithCancellation(listening.Token))
             {
-                if (!_config.Get().Controls.AllowListening) break;
-                await response.WriteAsync(JsonSerializer.Serialize(packet, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }) + "\n", ct);
-                await response.Body.FlushAsync(ct);
+                if (!StillWanted()) break;
+                // the listening token, not only the request's: a phone that stops reading must not keep the capture
+                // waiting on a blocked write once the opt-in is off
+                await response.WriteAsync(JsonSerializer.Serialize(packet, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }) + "\n", listening.Token);
+                await response.Body.FlushAsync(listening.Token);
             }
         }
-        finally { _listeners.Release(); }
+        catch (OperationCanceledException) when (listening.IsCancellationRequested && !ct.IsCancellationRequested) { } // turned off
+        catch (ListenDeviceUnavailableException ex) when (!response.HasStarted)
+        {
+            // no fallback: another output would send sound the user did not choose
+            _log.LogWarning("listen to PC audio: {Msg}", ex.Message);
+            response.StatusCode = 503;
+        }
+        finally
+        {
+            listening.Cancel();
+            try { await watch; } catch { }
+            _listeners.Release();
+        }
     }
+
+    private static string ChosenOutput(AgentConfig c) => c.Controls.ListenDevice;
+
+    /// <summary>How often a listening stream checks that the opt-in is still on and the output unchanged.</summary>
+    internal int ListenCheckMs { get; init; } = 1000;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

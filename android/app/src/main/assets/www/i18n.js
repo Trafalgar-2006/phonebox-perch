@@ -701,6 +701,8 @@
       's.z.colour': 'Colour',
       's.cd.lead': 'Define bindings here, then add widgets to a page. Save applies changes. Executable paths and credentials stay on this computer.',
       's.cd.audio': 'Allow PC audio listening',
+      's.cd.listenDevice': 'Output to listen to',
+      's.cd.listenDefault': 'System default output',
       's.cd.power': 'Enable hold-to-confirm power controls',
       's.cd.radioLogos': 'Allow third-party radio logo lookup (Radio Browser / TuneIn)',
       's.cd.spotifyConn': 'Spotify connection',

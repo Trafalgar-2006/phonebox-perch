@@ -3488,7 +3488,20 @@ function renderControlSettings() {
     const b=e.currentTarget;b.disabled=true;try{await fn();}catch(error){toast(error.message,true);}finally{b.disabled=false;}
   }},text);
   root.replaceChildren(h('h3',{},'Control Deck'),h('p',{class:'hint'},t('s.cd.lead')));
-  root.append(field(t('s.cd.audio'),c,'allowListening','checkbox'),field(t('s.cd.power'),c,'allowPower','checkbox'),field(t('s.cd.radioLogos'),c,'allowOnlineRadioLogos','checkbox'));
+  // Listen to PC audio: which output is captured. A saved output that is not connected stays listed and selected.
+  const listenTo=h('select',{'aria-label':t('s.cd.listenDevice'),onchange:e=>{c.listenDevice=e.target.value;changed();}});
+  // outputs is null while the computer's outputs are not known (loading, a failed read, audio unavailable)
+  const listenFill=(outputs)=>{
+    const cur=c.listenDevice || '';
+    const list=[['',t('s.cd.listenDefault')],...(outputs || []).map(d=>[d.id,d.name])];
+    if(cur && !outputs?.some(d=>d.id===cur))list.push([cur,outputs ? cur+tc(' (not connected)') : cur]);
+    listenTo.replaceChildren(...list.map(([value,text])=>h('option',{value,selected:value===cur},text)));
+  };
+  const listenField=h('div',{class:'field'},h('label',{},t('s.cd.listenDevice')),listenTo);
+  listenFill(null);
+  fetch('/api/controls/state').then(r=>r.ok?r.json():null)
+    .then(d=>d?.audio?.available && listenFill(d.audio.devices.filter(x=>x.direction==='output'))).catch(()=>{});
+  root.append(field(t('s.cd.audio'),c,'allowListening','checkbox'),listenField,field(t('s.cd.power'),c,'allowPower','checkbox'),field(t('s.cd.radioLogos'),c,'allowOnlineRadioLogos','checkbox'));
   // Spotify wants the redirect address when the app is created, before there is a Client ID: shown from the start (#914)
   const spotify=h('details',{id:'spotifyConn',ontoggle:()=>{spotifyOpen=spotify.open;}},h('summary',{},t('s.cd.spotifyConn')));
   spotify.open=spotifyOpen;
