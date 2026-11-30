@@ -32,7 +32,7 @@ const NIGHT = /(^|\s)night($|\s)/;
 async function turnOn(page) {
   await page.keyboard.press('o');
   await expect(page.locator('#overview')).toBeVisible();
-  await expect(page.locator('#ovAod')).toHaveText('AOD');
+  await expect(page.locator('#ovAod')).toHaveText('Standby');
   await page.locator('#ovAod').click();
   await expect(night(page)).toHaveClass(NIGHT);
 }
@@ -132,4 +132,14 @@ test('an alarm that goes off while an earlier one has lit the screen gets its ow
   await expect(night(page)).not.toHaveClass(NIGHT);
   await page.clock.runFor(32_000);
   await expect(night(page)).toHaveClass(NIGHT);
+});
+
+test('the Standby tile turns the night screen on, and the panel keeps running under it', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page, undefined, [{ id: 's1', type: 'standby', x: 6, y: 0, w: 3, h: 2 }]);
+  await page.locator('.w-standby .key').click();
+  await expect(night(page)).toHaveClass(NIGHT);
+  await page.clock.runFor(3_000); // a few ticks reach every widget on the page
+  expect(errors).toEqual([]);
 });

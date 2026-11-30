@@ -106,10 +106,10 @@ test('all catalog widgets and Smart Stack children accept the common flat style'
     return catalog.length;
   });
   await page.reload();await expect(page.locator('#dots i')).toHaveCount(count);
-  // Perch: a container whose children are cards (AI quotas, shortcut keys) has no field and no inset, so its inner
+  // Perch: a container whose children are cards (AI quotas, shortcut keys, the Standby key) has no field and no inset, so its inner
   // cards line up with every other card edge; every other widget takes the padding
   const bad=await page.locator('.w').evaluateAll(nodes=>nodes.filter(node=>{
-    const c=getComputedStyle(node);const pad=node.matches('.w-quotas,.w-shortcuts')?'0px':'8px';
+    const c=getComputedStyle(node);const pad=node.matches('.w-quotas,.w-shortcuts,.w-standby')?'0px':'8px';
     return c.borderTopLeftRadius!=='0px'||c.paddingLeft!==pad||c.boxShadow!=='none';
   }).map(node=>node.className));
   expect(bad).toEqual([]);

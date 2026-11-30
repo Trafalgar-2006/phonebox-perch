@@ -1,7 +1,7 @@
-/* Perch: the panel printed like a record sleeve in two inks. A blue-black ground, flat fields one tone up with no
-   borders, glass or glow, off-white type, and one spot ink (the accent) that owns every live state, selection and data
-   series; amber and red only for warnings. Rank comes from scale and weight. Archivo: condensed black for numerals and
-   titles, small tracked capitals for labels. Album artwork is printed duotone in the record's own ink. */
+/* Perch, "Standby Dot": a black ground like a phone on its stand at night, big rounded tiles one step up with no
+   borders, white type and grey data, and one red ink that owns every live state (the page you are on, what plays,
+   what needs you). Big numerals are printed as a dot matrix; meters are rows of dots. Album art keeps its colour:
+   it is the only colour on the page. The night clock is red, dim enough for a dark room. */
 
 @font-face {
   font-family: "Archivo";
@@ -13,25 +13,27 @@
 }
 
 :root {
-  --bg: #090c13;
-  --card: #111620;
-  --card-hi: #19202d;
-  --line: rgba(196, 210, 255, 0.09);
-  --text: #f1efe8;
-  --muted: #9aa2b4;
-  --dim: #5f6679;
-  --ink-black: #090c13;
+  --bg: #000000;
+  --card: #101010;
+  --card-hi: #1c1c1c;
+  --line: rgba(255, 255, 255, 0.08);
+  --text: #f5f5f5;
+  --muted: #a3a3a3;
+  --dim: #6b6b6b;
+  --ink-black: #000000;
   --display: "Archivo", Roboto, sans-serif;
-  /* data series: the spot ink first, then paper, then a tint between them. Hex only: the charts append an alpha to it */
-  --cpu: #3a86f8;
-  --net: #3a86f8;
-  --gpu: #a9c4f4;
-  --ram: #d9d4c5;
-  --up: #d9d4c5;
-  --ok: #5cc38a;
+  /* data series in greys: the red ink stays for state. Hex only: the charts append an alpha to it */
+  --cpu: #f5f5f5;
+  --net: #f5f5f5;
+  --gpu: #8c8c8c;
+  --ram: #c8c8c8;
+  --up: #8c8c8c;
+  --ok: #f5f5f5;
   --warn: #f2a93b;
-  --err: #f2604c;
-  --r: 6px;
+  --err: #ee2b2b;
+  --r: 14px;
+  /* one dot of the matrix: its pitch follows the type size, never under 3 px */
+  --dotm: radial-gradient(circle closest-side, #000 84%, transparent 90%) 0 0 / max(3px, .03em) max(3px, .03em);
 }
 
 html, body { font-family: "Archivo", Roboto, "Segoe UI", system-ui, sans-serif; font-stretch: 100%; font-weight: 420; }
@@ -40,9 +42,9 @@ html, body { font-family: "Archivo", Roboto, "Segoe UI", system-ui, sans-serif; 
 body[data-theme="default"]::before, body:not([data-theme])::before { display: none; }
 
 /* ---- browser surfaces, from the palette ---- */
-::selection { background: var(--accent, #3a86f8); color: var(--ink-black); }
-input, textarea { caret-color: var(--accent, #3a86f8); }
-:focus-visible { outline: 2px solid var(--accent, #3a86f8); outline-offset: 2px; }
+::selection { background: var(--accent, #ee2b2b); color: var(--ink-black); }
+input, textarea { caret-color: var(--accent, #ee2b2b); }
+:focus-visible { outline: 2px solid var(--accent, #ee2b2b); outline-offset: 2px; }
 * { scrollbar-width: thin; scrollbar-color: var(--dim) transparent; }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 3px; }
@@ -51,9 +53,9 @@ input, textarea { caret-color: var(--accent, #3a86f8); }
 /* ---- the sleeve: flat fields, chrome deleted ---- */
 .card { background: var(--card); border: 0; border-radius: var(--r); box-shadow: none; }
 /* containers of their own fields stay unprinted: no card inside a card */
-.w.w-quotas, .w.w-shortcuts { background: none; }
+.w.w-quotas, .w.w-shortcuts, .w.w-standby { background: none; }
 /* their inner cards are the cards: the widget padding would inset them from every other card's edge */
-.w.w-quotas.has-widget-padding, .w.w-shortcuts.has-widget-padding { padding: 0 !important; }
+.w.w-quotas.has-widget-padding, .w.w-shortcuts.has-widget-padding, .w.w-standby { padding: 0 !important; }
 
 /* credits line: every label is small tracked capitals */
 /* a widget with its own font (Settings › Appearance) keeps it: the faces below apply only where none is set */
@@ -66,22 +68,20 @@ input, textarea { caret-color: var(--accent, #3a86f8); }
 .w-title { --c: var(--muted); }
 .status { text-transform: uppercase; letter-spacing: .1em; font-weight: 600; font-size: clamp(10px, 4.6cqh, 11.5px); }
 .status .smini { color: var(--err); }
-.status .upd { color: var(--accent, #3a86f8); }
+.status .upd { color: var(--accent, #ee2b2b); }
 .dot.on { background: var(--ok); box-shadow: none; }
 .dot.off { background: var(--err); }
 
 /* display voice: condensed black, set tight */
-.w:not(.has-widget-font) :is(.clock, .t-val b, .g-val, .q-pct, .wx-temp, .fc-v, .q-ov-val, #nClock {
-  font-family: var(--display); font-stretch: 70%; font-weight: 800; letter-spacing: -0.02em;
+.w:not(.has-widget-font) :is(.clock, .t-val b, .g-val, .q-pct, .wx-temp, .fc-v, .q-ov-val), #nClock {
+  font-family: var(--display); font-stretch: 88%; font-weight: 900; letter-spacing: 0;
 }
 
 /* ---- clock ---- */
-.clock { line-height: .9; letter-spacing: -0.025em; }
+.clock { line-height: .9; letter-spacing: .01em; }
 @supports (font-size: 1cqh) {
-  .clock { font-size: min(calc(var(--tf, .6) * 108cqh), 40cqw); }
+  .clock { font-size: min(calc(var(--tf, .6) * 108cqh), 33cqw); }
 }
-.clock .colon { opacity: .4; }
-.clock .colon.dim { opacity: .14; }
 .clock .sec, .clock .ap { font-stretch: 100%; font-weight: 600; letter-spacing: .02em; color: var(--muted); }
 .date { color: var(--text); opacity: .86; font-weight: 500; font-stretch: 100%; }
 .wx-temp { font-weight: 750; }
@@ -91,16 +91,11 @@ input, textarea { caret-color: var(--accent, #3a86f8); }
 .fc-t { text-transform: uppercase; letter-spacing: .12em; font-weight: 650; font-size: .78em; color: var(--muted); }
 .fc-v { font-weight: 750; font-size: 1.12em; }
 .fc-v small { font-stretch: 100%; font-weight: 500; }
-.fc-r { color: var(--accent, #3a86f8); font-weight: 650; }
+.fc-r { color: var(--accent, #ee2b2b); font-weight: 650; }
 
-/* ---- now playing: the sleeve, printed duotone in the record's own ink ---- */
-.art-wrap {
-  --ink: rgb(var(--ambient, 58, 134, 248));
-  background: var(--card-hi); border-radius: 3px; box-shadow: none; isolation: isolate;
-}
-/* the ink plate only under real artwork; with none, a quiet blank sleeve so the play button keeps the only spot ink */
-.art-wrap:has(img.on) { background: var(--ink); }
-.art-wrap img { filter: grayscale(1) contrast(1.18) brightness(1.06); mix-blend-mode: multiply; transition: opacity .45s cubic-bezier(.16, 1, .3, 1); }
+/* ---- now playing: the artwork in its own colours, the one colour on the page ---- */
+.art-wrap { background: var(--card-hi); border-radius: 12px; box-shadow: none; overflow: hidden; }
+.art-wrap img { filter: none; mix-blend-mode: normal; transition: opacity .45s cubic-bezier(.16, 1, .3, 1); }
 .art-ph { color: var(--dim); }
 /* the note marks an empty sleeve only: hidden once artwork has loaded (it comes after the image, so it painted over it) */
 .art-wrap img.on ~ .art-ph { display: none; }
@@ -112,12 +107,12 @@ input, textarea { caret-color: var(--accent, #3a86f8); }
 }
 .m-artist { color: var(--muted); font-weight: 500; }
 .m-swap { border-color: var(--line); background: var(--card-hi); }
-.m-swap .sw-pc, .m-swap.phone .sw-ph { background: var(--accent, #3a86f8); color: var(--ink-black); }
-.bar::before { background: rgba(241, 239, 232, .14); height: 3px; border-radius: 0; }
-.fill { height: 3px; border-radius: 0; background: var(--accent, #3a86f8); }
+.m-swap .sw-pc, .m-swap.phone .sw-ph { background: var(--accent, #ee2b2b); color: var(--ink-black); }
+.bar::before { background: rgba(255, 255, 255, .14); height: 3px; border-radius: 0; }
+.fill { height: 3px; border-radius: 0; background: var(--accent, #ee2b2b); }
 .fill::after { background: var(--text); }
 .ic:active { background: var(--card-hi); }
-.ic.play { background: var(--accent, #3a86f8); color: var(--ink-black); }
+.ic.play { background: var(--accent, #ee2b2b); color: var(--ink-black); }
 .times { letter-spacing: .04em; }
 
 /* ---- metric tiles: the value leads, its history runs under it in the spot ink ---- */
@@ -128,19 +123,19 @@ input, textarea { caret-color: var(--accent, #3a86f8); }
 .t-val small { font-stretch: 100%; font-weight: 600; }
 
 /* ---- gauges and charts: printed strokes, no glow ---- */
-.g-dial .bg, .q-dial .bg { stroke: rgba(241, 239, 232, .08); }
+.g-dial .bg, .q-dial .bg { stroke: rgba(255, 255, 255, .08); }
 .g-dial .fg, .q-dial .fg { filter: none; stroke-linecap: butt; }
 .g-label { color: var(--muted); }
 .g-val { font-size: min(19cqh, 26cqw); }
 .g-sub.hot { color: var(--err); }
-.track { height: 5px; border-radius: 0; background: rgba(241, 239, 232, .08); }
+.track { height: 5px; border-radius: 0; background: rgba(255, 255, 255, .08); }
 .track i { border-radius: 0; }
 .m-row { text-transform: uppercase; letter-spacing: .1em; font-weight: 600; font-size: 10.5px; }
 .m-row span:last-child { color: var(--text); letter-spacing: .02em; text-transform: none; font-weight: 650; }
 
 /* ---- Claude usage ---- */
-.q-card { --q: var(--accent, #3a86f8) !important; background: var(--card); border: 0; border-radius: var(--r); }
-.q-plan { color: var(--ink-black); background: var(--accent, #3a86f8); border-radius: 2px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.q-card { --q: var(--accent, #ee2b2b) !important; background: var(--card); border: 0; border-radius: var(--r); }
+.q-plan { color: var(--ink-black); background: var(--accent, #ee2b2b); border-radius: 2px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .w:not(.has-widget-font) .q-name { font-family: var(--display); font-stretch: 75%; }
 .q-name { font-weight: 800; font-size: 18px; text-transform: uppercase; letter-spacing: .01em; }
 .q-pct { font-size: min(13cqh, 40px); }
@@ -154,8 +149,8 @@ input, textarea { caret-color: var(--accent, #3a86f8); }
 /* ---- AI sessions: a session that needs the owner is the page's one reversed plate ---- */
 .sess { background: var(--card-hi); border: 0; border-radius: 3px; }
 .sess.busy .st { background: var(--warn); box-shadow: none; }
-.sess.shell .st { background: var(--accent, #3a86f8); box-shadow: none; }
-.sess.waiting { background: var(--accent, #3a86f8); color: var(--ink-black); }
+.sess.shell .st { background: var(--accent, #ee2b2b); box-shadow: none; }
+.sess.waiting { background: var(--accent, #ee2b2b); color: var(--ink-black); }
 .sess.waiting .st { background: var(--ink-black); box-shadow: none; }
 .sess.waiting :is(.nm, .ds, .sess-meta, .tl) { color: var(--ink-black); }
 .sess .tl.claude { color: var(--muted); }
@@ -163,7 +158,7 @@ input, textarea { caret-color: var(--accent, #3a86f8); }
 
 /* ---- shortcut keys: flat fields ---- */
 .key { background: var(--card-hi); border: 0; border-radius: var(--r); }
-.key:active { transform: scale(.96); filter: none; background: #232c3d; }
+.key:active { transform: scale(.96); filter: none; background: #262626; }
 /* the key's own colour marks its icon, the field stays flat */
 .key .k-icon { color: color-mix(in srgb, var(--k, #f1efe8) 72%, #f1efe8); }
 .key .k-label { color: var(--text); font-weight: 600; letter-spacing: .01em; }
@@ -173,27 +168,28 @@ input, textarea { caret-color: var(--accent, #3a86f8); }
 
 /* ---- rules ---- */
 .ru-row { background: var(--card-hi); border-radius: 3px; }
-.ru-row.on { background: color-mix(in srgb, var(--accent, #3a86f8) 18%, var(--card)); }
+.ru-row.on { background: color-mix(in srgb, var(--accent, #ee2b2b) 18%, var(--card)); }
 
 /* ---- page bar: the page you are on is the spot pill ---- */
-#dots i { background: rgba(241, 239, 232, .2); border-radius: 0; }
-#dots i.on { background: var(--accent, #3a86f8); }
-#dots.pagebar .dot.on { background: var(--accent, #3a86f8); color: var(--ink-black); }
+#dots i { background: rgba(255, 255, 255, .22); border-radius: 50%; }
+#dots i.on { background: var(--accent, #ee2b2b); }
+#dots.pagebar .dot.on { background: var(--accent, #ee2b2b); color: var(--ink-black); }
 #dots.paused i.on { background: var(--warn); }
 
-/* ---- night screen: the time alone, dimmed paper ink on black ---- */
-#night { color: #3a3a40; }
-#nClock { font-size: 38vh; font-weight: 700; font-stretch: 68%; letter-spacing: -0.02em; }
-#nDate { font-family: "Archivo", sans-serif; text-transform: uppercase; letter-spacing: .18em; font-size: 13px; font-weight: 600; }
+/* ---- night screen and Standby: a red dot-matrix clock on black, dim enough for a dark room ---- */
+#night { color: #c0241d; background: #000; }
+#nClock { font-size: 46vh; font-weight: 900; font-stretch: 88%; letter-spacing: .01em; mask: var(--dotm); -webkit-mask: var(--dotm); }
+#nDate { font-family: "Archivo", sans-serif; text-transform: uppercase; letter-spacing: .22em; font-size: 15px; font-weight: 650; color: #7d1a15; }
+#nWx { color: #7d1a15; letter-spacing: .08em; }
 
 /* ---- trackpad and keyboard strip ---- */
 .kb-field { border: 0; border-radius: var(--r); background: var(--card-hi); }
-.kb-field:focus { background: #1f2738; box-shadow: inset 0 -2px 0 var(--accent, #3a86f8); }
+.kb-field:focus { background: #1f1f1f; box-shadow: inset 0 -2px 0 var(--accent, #ee2b2b); }
 .kb-key { border: 0; border-radius: var(--r); background: var(--card-hi); font-weight: 650; letter-spacing: .04em; }
-.kb-key:active { background: #253047; }
-.kb-key.on { background: var(--accent, #3a86f8); color: var(--ink-black); }
+.kb-key:active { background: #262626; }
+.kb-key.on { background: var(--accent, #ee2b2b); color: var(--ink-black); }
 .kb-chip { border: 0; border-radius: var(--r); background: var(--card-hi); text-transform: uppercase; letter-spacing: .1em; font-size: 11.5px; font-weight: 650; color: var(--text); }
-.kb-chip:active { background: #253047; }
+.kb-chip:active { background: #262626; }
 .kb-chip.snip { text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 500; color: var(--muted); }
 .kb .dc-mic { border: 0; background: var(--card-hi); }
 
@@ -202,18 +198,18 @@ input, textarea { caret-color: var(--accent, #3a86f8); }
 }
 
 /* ---- Control Deck: flat fields; what plays or is on takes the spot ink, never a glow ---- */
-.deck-trackpad { background: #0c1018; border: 0; border-radius: var(--r); }
+.deck-trackpad { background: #0a0a0a; border: 0; border-radius: var(--r); }
 .deck-trackpad:active, .deck-trackpad:focus, .deck-trackpad:focus-visible { border-color: transparent; }
 .deck-trackpad-hint { text-transform: uppercase; letter-spacing: .14em; font-weight: 600; font-size: 10.5px; color: var(--muted); opacity: 1; }
-.deck-trackpad-bar { background: rgba(241, 239, 232, .03); border-color: var(--line); }
-.deck-trackpad-bar.is-scrolling { background: color-mix(in srgb, var(--accent, #3a86f8) 22%, transparent); }
+.deck-trackpad-bar { background: rgba(255, 255, 255, .03); border-color: var(--line); }
+.deck-trackpad-bar.is-scrolling { background: color-mix(in srgb, var(--accent, #ee2b2b) 22%, transparent); }
 .deck-trackpad-rzone { border-color: var(--line); border-top-left-radius: var(--r); }
 .deck-trackpad-rzone span { text-transform: uppercase; letter-spacing: .14em; font-weight: 600; color: var(--dim); opacity: 1; }
 :is(.deck-channel, .deck-button, .deck-hold, .radio-card, .chip-btn) { background: var(--card-hi); border-color: transparent; border-radius: var(--r); box-shadow: none; background-image: none; }
 .radio-card.is-playing, .radio-carousel .radio-card.is-playing {
-  background: color-mix(in srgb, var(--accent, #3a86f8) 22%, var(--card)); border-color: var(--accent, #3a86f8); box-shadow: none;
+  background: color-mix(in srgb, var(--accent, #ee2b2b) 22%, var(--card)); border-color: var(--accent, #ee2b2b); box-shadow: none;
 }
-.radio-carousel .radio-card.is-playing::after { background: var(--accent, #3a86f8); box-shadow: none; }
+.radio-carousel .radio-card.is-playing::after { background: var(--accent, #ee2b2b); box-shadow: none; }
 .radio-logo-box { box-shadow: none; border-radius: 3px; }
 
 /* ---- chart heads, chips, process marks, the page name ---- */
@@ -229,20 +225,20 @@ input, textarea { caret-color: var(--accent, #3a86f8); }
 
 /* ---- the Claude card (permissions and questions): a flat sheet; the answer is the only spot ink ---- */
 .ap-card { border-radius: var(--r); background: var(--card); border: 0; box-shadow: none; }
-.ap-logo, .ap-logo.claude { color: var(--accent, #3a86f8); }
+.ap-logo, .ap-logo.claude { color: var(--accent, #ee2b2b); }
 .ap-tool { font-family: var(--display); font-stretch: 70%; font-weight: 800; font-size: 34px; line-height: 1; letter-spacing: -0.005em; text-transform: uppercase; }
 .ap-count { border-radius: 3px; background: var(--card-hi); color: var(--muted); }
 .ap-detail { border-radius: var(--r); background: var(--bg); border: 0; }
 .ap-risk { border-radius: 3px; border: 0; background: color-mix(in srgb, var(--err) 16%, transparent); color: var(--err); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
 .ap-btn { border-radius: var(--r); border: 0; font-size: 15px; letter-spacing: .1em; text-transform: uppercase; }
-.ap-btn.allow { background: var(--accent, #3a86f8); color: var(--ink-black); }
+.ap-btn.allow { background: var(--accent, #ee2b2b); color: var(--ink-black); }
 .ap-btn.always { background: var(--card-hi); color: var(--text); border: 0; }
 .ap-btn.deny { background: var(--card-hi); color: var(--err); border: 0; }
 .ap-opt { border-radius: var(--r); border: 0; background: var(--card-hi); font-size: 16px; }
-.ap-opt:active { background: var(--accent, #3a86f8); color: var(--ink-black); }
+.ap-opt:active { background: var(--accent, #ee2b2b); color: var(--ink-black); }
 .ap-opt:active small { color: var(--ink-black); }
 .ap-custom input { border-radius: var(--r); border: 0; background: var(--bg); }
-.ap-custom input:focus { border: 0; box-shadow: inset 0 -2px 0 var(--accent, #3a86f8); }
+.ap-custom input:focus { border: 0; box-shadow: inset 0 -2px 0 var(--accent, #ee2b2b); }
 
 /* ---- notifications: flat rows, a small dot in the level's colour (no side stripe) ---- */
 .ib-i { border-left: 0; border-radius: var(--r); background: var(--card-hi); padding: 7px 10px; }
@@ -253,6 +249,19 @@ input, textarea { caret-color: var(--accent, #3a86f8); }
 .w-inbox .empty { color: var(--dim); white-space: normal; }
 
 /* ---- Pomodoro: the focus step in the spot ink (red is for warnings here), breaks in its pale tint ---- */
-.w-pomodoro { --q: var(--accent, #3a86f8); }
-.w-pomodoro.brk, .w-pomodoro.long { --q: #a9c4f4; }
+.w-pomodoro { --q: var(--accent, #ee2b2b); }
+.w-pomodoro.brk, .w-pomodoro.long { --q: #8c8c8c; }
 .w-pomodoro .pomo-btns .pb.main { background: var(--q); color: var(--ink-black); }
+
+/* ---- the dot matrix: big numerals print as dots (a mask, so colour and size still come from the widget) ---- */
+.w:not(.has-widget-font) :is(.clock, .t-val b, .g-val, .q-pct) { mask: var(--dotm); -webkit-mask: var(--dotm); }
+.g-val, .q-pct { color: var(--text); }
+.clock .colon { opacity: 1; color: var(--accent, #ee2b2b); }
+.clock .colon.dim { opacity: .35; }
+
+/* ---- meters as rows of dots: the empty track is dim dots, the filled part lit dots ---- */
+.track { height: 6px; border-radius: 0; background: radial-gradient(circle closest-side, rgba(255, 255, 255, .16) 72%, transparent 78%) 0 50% / 7px 6px repeat-x; }
+.track i { height: 6px; mask: radial-gradient(circle closest-side, #000 72%, transparent 78%) 0 50% / 7px 6px repeat-x; -webkit-mask: radial-gradient(circle closest-side, #000 72%, transparent 78%) 0 50% / 7px 6px repeat-x; }
+
+/* ---- tiles: StandBy-size rounding; the widget sets its own radius from Settings, this is the floor for inner fields ---- */
+.sess, .ru-row, .chip, .p-ico, #ptitle, .ap-count, .ap-risk { border-radius: 10px; }

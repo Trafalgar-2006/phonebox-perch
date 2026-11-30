@@ -500,7 +500,7 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
   direction: ltr;
   unicode-bidi: isolate;
 }
-[dir="rtl"] :is(.t-val { text-align: right; }
+[dir="rtl"] .t-val { text-align: right; }
 [dir="rtl"] .s-main { justify-content: flex-end; }
 
 /* ---------- metric tile ---------- */
@@ -1401,7 +1401,6 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .ap-count { color: var(--muted); font-weight: 600; }
 
 .w-agenda { padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
-.w-agenda .w-title { color: #60a5fa; }
 .ag-err { color: #f59e0b; }
 .ag-list { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
 .ag-list > * { flex-shrink: 0; }

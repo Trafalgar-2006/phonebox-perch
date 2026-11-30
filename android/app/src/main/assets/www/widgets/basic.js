@@ -940,11 +940,11 @@ W.button = {
 
 // Standby: the dim night clock until Exit is tapped, the same screen the charger screensaver opens
 W.standby = {
-  bare: true,
+  bare: true, needs: [],
   create(box) {
     box.classList.add('w-button');
     const b = h('button', 'key', h('span', 'k-icon', icon('moon')), h('span', 'k-label', t('panel.aod')));
-    b.style.setProperty('--k', '#6366f1');
+    b.style.setProperty('--k', 'var(--accent, #ee2b2b)');
     b.addEventListener('click', () => { haptic(); setAod(true); });
     box.append(b);
     return {};

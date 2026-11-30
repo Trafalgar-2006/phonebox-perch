@@ -1,19 +1,19 @@
 ---
 name: Perch
-description: A tablet desk panel printed like a record sleeve in two inks.
+description: A tablet desk panel like a phone on its stand at night, black with dot-matrix numerals and one red ink.
 colors:
-  sleeve-black: "#090c13"
-  field: "#111620"
-  field-raised: "#19202d"
-  paper-ink: "#f1efe8"
-  halftone: "#9aa2b4"
-  halftone-dim: "#5f6679"
-  cobalt-spot: "#3a86f8"
-  cobalt-tint: "#a9c4f4"
-  warm-paper: "#d9d4c5"
+  sleeve-black: "#000000"
+  field: "#101010"
+  field-raised: "#1c1c1c"
+  paper-ink: "#f5f5f5"
+  halftone: "#a3a3a3"
+  halftone-dim: "#6b6b6b"
+  red-ink: "#ee2b2b"
+  grey-series: "#8c8c8c"
+  light-series: "#c8c8c8"
   signal-green: "#5cc38a"
   amber-warning: "#f2a93b"
-  vermilion-error: "#f2604c"
+  night-red: "#c0241d"
   settings-paper: "#efede6"
   settings-cobalt: "#2f6fe4"
 typography:
@@ -55,22 +55,32 @@ components:
     textColor: "{colors.paper-ink}"
     rounded: "{rounded.field}"
   button-play:
-    backgroundColor: "{colors.cobalt-spot}"
+    backgroundColor: "{colors.red-ink}"
     textColor: "{colors.sleeve-black}"
   plan-pill:
-    backgroundColor: "{colors.cobalt-spot}"
+    backgroundColor: "{colors.red-ink}"
     textColor: "{colors.sleeve-black}"
     rounded: "{rounded.print}"
     typography: "{typography.label}"
   session-waiting:
-    backgroundColor: "{colors.cobalt-spot}"
+    backgroundColor: "{colors.red-ink}"
     textColor: "{colors.sleeve-black}"
     rounded: "{rounded.field}"
   settings-button-primary:
-    backgroundColor: "{colors.cobalt-spot}"
+    backgroundColor: "{colors.red-ink}"
     textColor: "{colors.sleeve-black}"
     rounded: "{rounded.field}"
 ---
+
+> **Panel world since 2026-11-30: "Standby Dot"** (a mix of Apple StandBy and Nothing OS widgets, chosen by the owner).
+> It supersedes the panel parts of the Two-Ink Sleeve below; the settings page keeps its paper-and-cobalt look for now.
+> - Ground pure black; tiles #101010, radius 22 (Settings > Appearance), gap 8; no borders, glass or glow.
+> - Monochrome data: white, #c8c8c8 and #8c8c8c series. One red ink (#ee2b2b) for live state only: the page you are on,
+>   play, the clock colon, a session or rule that needs you. Errors share the red; warnings stay amber.
+> - Big numerals (clock, stat values, gauges, quota %) print as a dot matrix: a CSS mask (`--dotm` in perch.css),
+>   pitch max(3px, .03em), Archivo 900 at 88% width. Meters are rows of dots.
+> - Album art keeps its own colours: the only colour on the page.
+> - Standby and the night screen: a red dot-matrix clock (#c0241d) on black, date and weather in #7d1a15.
 
 # Design System: Perch
 
