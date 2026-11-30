@@ -74,6 +74,24 @@ public class TrackpadTests : IDisposable
         Assert.Equal(new KeySender.MouseCall("hscroll", 0, 0, -80), _calls[6]);
     }
 
+    // Windows maps an absolute 0..65535 coordinate to floor(n * size / 65536): every pixel must come back exactly, or a
+    // one-pixel move lands short and the pointer stalls
+    [Theory]
+    [InlineData(1920)]
+    [InlineData(1366)]
+    [InlineData(2560)]
+    [InlineData(3840 + 1920)]
+    [InlineData(7)]
+    public void AbsolutePositionsMapBackToTheSamePixel(int size)
+    {
+        for (var px = 0; px < size; px++)
+        {
+            var n = KeySender.Normalized(px, size);
+            Assert.InRange(n, 0, 65535);
+            Assert.Equal(px, (int)((long)n * size / 65536));
+        }
+    }
+
     [Theory]
     [InlineData("move", 10.2, -5.6, null, 10, -6, 0)]
     [InlineData("move", 800.0, -900.0, null, 500, -500, 0)]

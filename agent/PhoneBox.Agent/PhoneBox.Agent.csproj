@@ -2,7 +2,9 @@
 
   <!-- Windows only: tray icon, WinRT media session, Core Audio. -->
   <PropertyGroup>
-    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <!-- built against the Windows 11 22H2 SDK (Focus sessions); still runs on Windows 10 2004 and later -->
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <!-- no console window; lives in the system tray -->
     <OutputType>WinExe</OutputType>
     <UseWindowsForms>true</UseWindowsForms>

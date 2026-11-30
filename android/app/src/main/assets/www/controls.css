@@ -15,7 +15,7 @@
 .radio-fallback{position:absolute;top: 0; right: 0; bottom: 0; left: 0;display:grid;place-items:center;font-size:16px;font-weight:800;letter-spacing:.04em;color:#0f172a;background:linear-gradient(135deg,#e2e8f0,#cbd5e1)}
 .radio-logo-box.has-logo .radio-fallback{opacity:0;pointer-events:none}
 .radio-name{font-size:10.5px;font-weight:600;line-height:1.2;text-align:center;color:rgba(241,245,249,.9);max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
-.radio-card.is-playing{border-color:#00c2d1;background:linear-gradient(180deg,rgba(0,194,209,.2),rgba(0,194,209,.07));box-shadow:0 0 0 1px rgba(0,194,209,.38),0 6px 18px rgba(0,194,209,.18)}
+.radio-card.is-playing{border-color:#00c2d1;background:linear-gradient(180deg,rgba(0,194,209,.2),rgba(0,194,209,.07));box-shadow:0 0 0 1px rgba(0,194,209,.38)}
 .radio-card.is-playing .radio-name{color:#67e8f9;font-weight:700}
 
 /* Live playing equalizer badge */
@@ -33,7 +33,7 @@ html.beat-3 .radio-eq i:nth-child(1),html.beat-2 .radio-eq i:nth-child(2),html.b
 .radio-carousel-track.is-dragging{scroll-snap-type:none;cursor:grabbing}
 .radio-carousel .radio-card{flex:0 0 auto;scroll-snap-align:center;width:112px;height:100%;max-height:190px;padding:10px 8px 9px;gap:7px;border-radius:16px;background:linear-gradient(180deg,rgba(24,34,48,.94),rgba(12,18,27,.97));border:1px solid rgba(255,255,255,.1);box-shadow:0 6px 16px rgba(0,0,0,.32)}
 .radio-carousel .radio-card::after{content:'';position:absolute;left:24%;right:24%;bottom:0;height:2.5px;border-radius:3px 3px 0 0;background:transparent;transition:background .2s ease,box-shadow .2s ease}
-.radio-carousel .radio-card.is-playing{border-color:#00c2d1;background:linear-gradient(180deg,rgba(14,48,62,.96),rgba(9,24,34,.98));box-shadow:0 0 0 1px rgba(0,194,209,.45),0 8px 22px rgba(0,194,209,.24)}
+.radio-carousel .radio-card.is-playing{border-color:#00c2d1;background:linear-gradient(180deg,rgba(14,48,62,.96),rgba(9,24,34,.98));box-shadow:0 0 0 1px rgba(0,194,209,.45)}
 .radio-carousel .radio-card.is-playing::after{background:#00e5f5;}
 .radio-carousel .radio-logo-box{width:64px;height:64px;border-radius:14px}
 .radio-carousel .radio-name{font-size:11px;-webkit-line-clamp:1;white-space:nowrap;text-overflow:ellipsis;display:block;width:100%}
@@ -65,5 +65,7 @@ html.beat-3 .radio-eq i:nth-child(1),html.beat-2 .radio-eq i:nth-child(2),html.b
 .deck-trackpad.has-scroll-left .deck-trackpad-bar{border-left:none;border-right:1px solid rgba(255,255,255,.08)}
 .deck-trackpad-bar.is-scrolling{background:rgba(255,255,255,.08)}
 .deck-trackpad-bar-icon{font-size:13px;color:var(--muted,#94a3b8);opacity:.45;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:2px}
+.deck-trackpad-rzone{position:absolute;right:0;bottom:0;width:min(25%,180px);height:min(32%,130px);display:flex;align-items:flex-end;justify-content:flex-end;padding:8px 10px;border-top:1px dashed rgba(255,255,255,.12);border-left:1px dashed rgba(255,255,255,.12);border-top-left-radius:10px;pointer-events:none}
+.deck-trackpad-rzone span{font-size:10px;color:var(--muted,#94a3b8);opacity:.7}
 .deck-channel-foot{flex-direction:column;justify-content:center}.deck-mute{width:38px;min-width:38px;padding:7px;display:inline-flex;align-items:center;justify-content:center}.deck-mute svg{width:20px;height:20px}
 .deck-chooser .deck-button{min-width:0;white-space:normal;overflow-wrap:anywhere}.deck-chooser-horizontal{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(72px,1fr);grid-template-rows:1fr;overflow-x:auto;overflow-y:hidden}.deck-chooser-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));align-content:start}.deck-chooser-horizontal .deck-button,.deck-chooser-grid .deck-button{min-height:64px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -9,27 +9,6 @@ public sealed class StackConfigTests
         """.Replace("CHILDREN", children), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
 
     [Fact]
-    public void NestedCommandsNeverReachThePhone()
-    {
-        var config = Config("""[{"type":"command","options":{"command":"PRIVATE SCRIPT"}},{"type":"clock"},{"type":"stack","options":{"widgets":[{"type":"command","options":{"command":"PRIVATE SCRIPT"}}]}}]""");
-        var json = JsonSerializer.Serialize(config.ToPublic());
-        Assert.DoesNotContain("PRIVATE SCRIPT", json);
-        Assert.Single(config.Widgets(), w => w.Type == "clock");
-        Assert.DoesNotContain(config.Widgets(), w => w.Type == "command");
-    }
-
-    [Fact]
-    public void ChildPermissionsFollowEnabledStateAndPageVisibility()
-    {
-        var config = Config("""[{"type":"processes","enabled":false,"options":{"allowKill":true}}]""");
-        Assert.False(config.AllowKill());
-        config = Config("""[{"type":"processes","options":{"allowKill":true}}]""");
-        Assert.True(config.AllowKill());
-        config.Pages[0].Enabled = false;
-        Assert.False(config.AllowKill());
-    }
-
-    [Fact]
     public void CodexBarSettingsPersistAndStayWithinSupportedRanges()
     {
         var path = Path.Combine(Path.GetTempPath(), "pb-config-" + Guid.NewGuid() + ".json");

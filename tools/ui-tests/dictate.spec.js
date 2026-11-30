@@ -163,3 +163,27 @@ test('the keyboard without its switch types nothing', async ({ page }) => {
   await expect(page.locator('.kb-field')).toHaveAttribute('placeholder', /Type the text on the computer/);
   expect(await page.evaluate(() => window.__posts)).toEqual([]);
 });
+
+test('the shortcut chips press their keys and a snippet types its text', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await layout(page, { control: true, keyboard: true, snippets: ['Thanks!=Thanks, talk soon.', 'ok'] });
+  const chip = (label) => page.locator('.kb-chip', { hasText: label });
+  // the default shortcuts
+  await expect(page.locator('.kb-chip:not(.snip)')).toHaveText(['Copy', 'Paste', 'Undo', 'Snip', 'Alt+Tab']);
+  const field = page.locator('.kb-field');
+  await field.pressSequentially('hi ');
+  await chip('Thanks!').click(); // after what the field holds, then the field starts afresh
+  await chip('Copy').click();
+  await chip('Snip').click();
+  await chip('Alt+Tab').click();
+  await chip('ok').click(); // a plain line is its own label
+  await expect.poll(() => onComputer(page)).toBe('hi Thanks, talk soon.[ctrl+c][win+shift+s][alt+tab]ok');
+  await expect(field).toHaveValue('');
+  expect(errors).toEqual([]);
+});
+
+test('own shortcut chips replace the defaults, and without the switch they do nothing', async ({ page }) => {
+  await layout(page, { keyboard: true, shortcuts: ['Save=ctrl+s'] });
+  await expect(page.locator('.kb-chip')).toHaveText(['Save']);
+  await expect(page.locator('.kb-chip')).toBeDisabled();
+});

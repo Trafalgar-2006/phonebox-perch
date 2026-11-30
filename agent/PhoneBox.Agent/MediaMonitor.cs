@@ -85,10 +85,12 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         var playing = pb.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
 
         var key = $"{s.SourceAppUserModelId}|{props.Title}|{props.Artist}";
+        // a video site in a browser without metadata: the show's name from the tab title, and not the browser's logo as art
+        var (title, artist, realArt) = BrowserMedia.Tidy(s.SourceAppUserModelId ?? "", props.Title ?? "", props.Artist ?? "");
         // Refresh after metadata events and while a new track's thumbnail is still settling.
         try
         {
-            await _art.UpdateAsync(key, revision, props.Thumbnail is { } thumb ? async token =>
+            await _art.UpdateAsync(key, revision, realArt && props.Thumbnail is { } thumb ? async token =>
             {
                 using var stream = await thumb.OpenReadAsync();
                 if (stream.Size > 8 * 1024 * 1024) return null;
@@ -110,8 +112,8 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
 
         _snap = new MediaSnapshot(
             App: MediaAppName.Friendly(s.SourceAppUserModelId),
-            Title: props.Title ?? "",
-            Artist: props.Artist ?? "",
+            Title: title,
+            Artist: artist,
             Album: props.AlbumTitle ?? "",
             Playing: playing,
             PosMs: posMs,

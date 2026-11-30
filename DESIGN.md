@@ -36,6 +36,9 @@ typography:
     fontSize: "11px"
     fontWeight: 650
     letterSpacing: "0.15em"
+  mono:
+    fontFamily: "Consolas, 'Cascadia Mono', ui-monospace, monospace"
+    fontSize: "12.5px"
 rounded:
   print: "3px"
   field: "6px"
@@ -122,6 +125,7 @@ A near-black sleeve, off-white print, and one cobalt spot ink; every other hue i
 
 **Display Font:** Archivo variable (width 62–125%, weight 100–900), bundled with the app (with Roboto, sans-serif).
 **Body Font:** Archivo at normal width (with Roboto, Segoe UI, system-ui).
+**Mono Font:** Consolas (with Cascadia Mono): code, JSON and command fields in the PC settings page only.
 
 **Character:** One family, two voices: a condensed black display for the numbers you read from across the desk, and a quiet tracked-capital credits line for what they mean.
 
@@ -173,6 +177,12 @@ Rows on Raised Field. A session waiting for you is the page's one reversed spot 
 
 ### Keys (Shortcuts, keyboard strip)
 Raised Field, 6px, no border; the icon keeps its own hue mixed 72% toward paper ink so the deck reads as one print. Press feedback is an inset 2px ring in green or vermilion.
+
+### Keyboard strip
+The text field, keys and one-tap chips sit on Raised Field at 6px. Shortcut chips (Copy, Paste, Undo, Snip, Alt+Tab) read in credits capitals; snippet chips in sentence case, halftone, so the two kinds stay apart. A held modifier key is filled cobalt.
+
+### Trackpad
+A deep field one step below the card. The lower-right right-click corner is marked by a thin line in the card's line colour and a dim credits label, nothing louder: it is found once and then remembered.
 
 ### Navigation (page bar)
 Small square dots in Dim Halftone; the active page is a wider cobalt pill. Page titles flash as a Raised Field chip in credits capitals.

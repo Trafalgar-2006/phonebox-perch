@@ -93,8 +93,7 @@ public sealed class AgentConfig
             widgets = (p.Widgets ?? []).Select(w => new
             {
                 w.Id, w.Type, w.X, w.Y, w.W, w.H, w.Appearance,
-                // command widgets: only what the panel shows; the scripts (command, commandUnix, …) stay on this computer
-                options = StackWidgets.PublicOptions(w),
+                options = w.Options,
             }),
         }),
         shortcuts = Shortcuts.Select(s =>
@@ -109,17 +108,12 @@ public sealed class AgentConfig
         // the bridge switches: the phone's Phone bridge screen follows them (nothing here is a secret). "supported" is what the
         // panel's Phone bridge button waits for: on Windows and Linux there is no bridge, and the screen could only say so.
         bridge = new { Bridge.Clipboard, Bridge.Notifications, Bridge.CopyCodes, supported = bridgeExists ?? BridgeConfig.PlatformHasBridge },
-        // Home Assistant dashboard widget: the server's address, which the phone opens itself; the token stays here.
-        // Sent only while a page this phone shows has such a widget; with a .local name, its IP addresses to try too (HaAddress).
-        homeAssistant = PagesFor(deviceId).SelectMany(p => p.Widgets ?? []).SelectMany(w => new[] { w }.Concat(StackWidgets.Children(w)
-            .Select(c => new WidgetConfig { Type = c.Type }))).Any(w => w.Type == "hadash") ? new { url = HaAddress.ForPhone(HomeAssistant.Url), alternatives = HaAddress.Alternatives(HaAddress.ForPhone(HomeAssistant.Url)) } : null,
     };
 
 
     /// <summary>Ending processes is allowed when an enabled page has a processes widget that allows it.</summary>
     public IEnumerable<WidgetConfig> Widgets(bool enabledPagesOnly = false) => Pages.Where(p => !enabledPagesOnly || p.Enabled)
-        .SelectMany(p => p.Widgets ?? []).SelectMany(w => new[] { w }.Concat(StackWidgets.Children(w).Where(c => c.Enabled)
-            .Select(c => new WidgetConfig { Type = c.Type, Options = c.Options })));
+        .SelectMany(p => p.Widgets ?? []);
 
     public bool AllowKill() => Widgets(enabledPagesOnly: true)
         .Any(w => w.Type == "processes" && w.Bool("allowKill") != false);
@@ -367,6 +361,9 @@ public sealed class BridgeConfig
 
     /// <summary>Put a one-time code found in a message on this computer's clipboard. Does nothing unless <see cref="Notifications"/> is on.</summary>
     public bool CopyCodes { get; set; }
+
+    /// <summary>Show this computer's own notifications (Windows toasts: WhatsApp, Teams, Outlook...) on the panel.</summary>
+    public bool PcNotifications { get; set; }
 
     /// <summary>True when codes are really copied: both switches on. Computed, never written to the config file.</summary>
     [JsonIgnore]

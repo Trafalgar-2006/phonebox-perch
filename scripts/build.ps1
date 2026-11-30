@@ -20,7 +20,7 @@ Copy-Item (Join-Path $root 'android\app\build\outputs\apk\release\app-release.ap
 # Self-contained single-file builds for every supported system (no .NET runtime needed), as in release.yml.
 # Zip files lose the Unix executable bit; install.sh and the agent's updater set it again.
 $targets = [ordered]@{
-    'win-x64' = 'net10.0-windows10.0.19041.0'
+    'win-x64' = 'net10.0-windows10.0.22621.0'
     'linux-x64' = 'net10.0'; 'linux-arm64' = 'net10.0'
     'osx-arm64' = 'net10.0'; 'osx-x64' = 'net10.0'
 }

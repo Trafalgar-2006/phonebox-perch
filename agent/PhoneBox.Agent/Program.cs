@@ -99,6 +99,8 @@ AddMonitor<QuotaMonitor>(builder.Services);
 AddMonitor<ProcessMonitor>(builder.Services);
 AddMonitor<SessionMonitor>(builder.Services);
 AddMonitor<FeedMonitor>(builder.Services);
+// this computer's own notifications on the panel (Settings: off by default)
+AddMonitor<WindowsNotifications>(builder.Services);
 builder.Services.AddSingleton<PhotoFrame>();
 AddMonitor<PingMonitor>(builder.Services);
 AddMonitor<AdbReverse>(builder.Services);
@@ -616,6 +618,12 @@ app.MapPost("/api/immich/albums", async (ImmichAlbumsRequest body, PhotoFrame ph
 // The text is in the query: the phone's WebView sees no request bodies, so its transport (USB and Wi-Fi) sends POSTs
 // without one, like every other panel request. Kestrel's request line (16 KB) bounds it; request URLs aren't logged.
 // Its keyboard sends back (Backspaces), typed (text as written) and key (one combo) instead of text.
+// Pomodoro widget: a Windows Focus session (Do not disturb) for each focus step, ended with the step. Off unless a
+// Pomodoro widget on a shown page has "Focus on the computer" on.
+app.MapPost("/api/focus", (bool on, int? minutes, ConfigStore cfg) =>
+    !FocusMode.Allowed(cfg.Get()) ? Results.Json(new { error = "Focus on the computer is off in the widget's settings" }, statusCode: 403)
+    : FocusMode.Set(on, minutes ?? 25) is { } error ? Results.Json(new { error }, statusCode: 500) : Results.Ok(new { ok = true }));
+
 app.MapPost("/api/dictate", async (string? widget, string? text, int? back, string? typed, string? key, HttpRequest req, Dictation dictation, CancellationToken ct) =>
 {
     var device = req.Headers["X-PhoneBox-Device"].ToString();

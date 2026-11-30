@@ -158,7 +158,7 @@ test('a widget option that needs another is shown only while that one is on', as
   // the Trackpad's options come in groups, each under its own heading, with the switch that allows control first
   await expect(inspector.locator('h4.opt-section')).toHaveText(['Pointer', 'Scrolling', 'Haptics']);
   expect(await inspector.locator('h4.opt-section, .field label, label.check').allTextContents().then((t) => t.slice(0, 6).map((x) => x.trim())))
-    .toEqual(['Allow controlling the mouse from the phone', 'Pointer', 'Pointer sensitivity', 'Pointer acceleration', 'Double-tap to drag', 'Drag hold duration (ms)']);
+    .toEqual(['Allow controlling the mouse from the phone', 'Pointer', 'Pointer speed', 'Pointer acceleration', 'Double-tap to drag', 'Tap the lower-right corner to right-click']);
   await doubleTap.check();
   await expect(holdInput).toHaveText('Double-tap interval (ms)');
   await doubleTap.uncheck();

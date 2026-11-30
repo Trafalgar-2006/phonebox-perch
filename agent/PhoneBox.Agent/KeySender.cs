@@ -221,12 +221,65 @@ public static class KeySender
         u = new InputUnion { mi = new MOUSEINPUT { dx = dx, dy = dy, mouseData = mouseData, dwFlags = flags } },
     };
 
+    /// <summary>
+    /// Moves the pointer by the panel's movement, in the screen's logical pixels. A relative SendInput move would go
+    /// through Windows' pointer speed and "Enhance pointer precision" on top of the panel's own acceleration (the
+    /// pointer then overshoots); this places the pointer absolutely instead, so the panel's curve is the only one.
+    /// </summary>
     public static void MouseMove(int dx, int dy)
     {
         if (TestMouseSink is not null) { TestMouseSink(new MouseCall("move", dx, dy, 0)); return; }
+        // physical pixels for the cursor, the monitor and the virtual desktop, whatever this process's DPI mode is
+        var previous = SetThreadDpiAwarenessContext(PerMonitorAwareV2);
+        try
+        {
+            if (!GetCursorPos(out var at)) { SendRelative(dx, dy); return; }
+            var monitor = MonitorFromPoint(at, 2 /* NEAREST */);
+            var scale = GetDpiForMonitor(monitor, 0 /* EFFECTIVE */, out var dpi, out _) == 0 && dpi > 0 ? dpi / 96.0 : 1.0;
+            lock (MoveGate)
+            {
+                // fractions of a pixel carry over, so slow moves on a scaled screen don't stall
+                if (Environment.TickCount64 - _lastMove > 500) _restX = _restY = 0;
+                _lastMove = Environment.TickCount64;
+                _restX += dx * scale; _restY += dy * scale;
+                var mx = (int)Math.Truncate(_restX); var my = (int)Math.Truncate(_restY);
+                _restX -= mx; _restY -= my;
+                if (mx == 0 && my == 0) return;
+                int left = GetSystemMetrics(76), top = GetSystemMetrics(77), width = GetSystemMetrics(78), height = GetSystemMetrics(79);
+                if (width <= 0 || height <= 0) { SendRelative(mx, my); return; }
+                var x = Math.Clamp(at.X + mx, left, left + width - 1);
+                var y = Math.Clamp(at.Y + my, top, top + height - 1);
+                INPUT[] inputs = [MouseInput(Normalized(x - left, width), Normalized(y - top, height), 0, MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK)];
+                SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
+            }
+        }
+        finally { if (previous != 0) SetThreadDpiAwarenessContext(previous); }
+    }
+
+    /// <summary>
+    /// The 0..65535 coordinate Windows maps back to exactly this pixel (it takes floor(n * size / 65536)): rounding
+    /// instead could land a pixel short and make one-pixel moves stall.
+    /// </summary>
+    internal static int Normalized(int pixel, int size) => (int)(((long)pixel * 65536 + size - 1) / size);
+
+    private static void SendRelative(int dx, int dy)
+    {
         INPUT[] inputs = [MouseInput(dx, dy, 0, MOUSEEVENTF_MOVE)];
         SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
     }
+
+    private static readonly object MoveGate = new();
+    private static double _restX, _restY;
+    private static long _lastMove;
+    private static readonly nint PerMonitorAwareV2 = -4;
+    private const uint MOUSEEVENTF_ABSOLUTE = 0x8000;
+    private const uint MOUSEEVENTF_VIRTUALDESK = 0x4000;
+    [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
+    [DllImport("user32.dll")] private static extern nint SetThreadDpiAwarenessContext(nint context);
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT point);
+    [DllImport("user32.dll")] private static extern nint MonitorFromPoint(POINT point, uint flags);
+    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
+    [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(nint monitor, int type, out uint dpiX, out uint dpiY);
 
     public static void MouseClick()
     {

@@ -912,6 +912,12 @@
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><rect width="640" height="360" fill="#1f2937"/><rect y="250" width="640" height="110" fill="#374151"/><rect x="${x.toFixed(0)}" y="0" width="6" height="360" fill="#22d3ee" opacity=".5"/><text x="16" y="34" fill="#fff" font-family="monospace" font-size="22">CAM 1  ${d.toTimeString().slice(0, 8)}</text></svg>`;
       return new Response(svg, { status: 200, headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' } });
     }
+    // Pomodoro widget: a Focus session on the computer, only while a shown Pomodoro widget allows it (FocusMode.Allowed)
+    if (path === '/api/focus' && method === 'POST') {
+      const c = await config();
+      const ok = (c.pages || []).some((p) => p.enabled !== false && (p.widgets || []).some((w) => w.type === 'pomodoro' && w.options?.pcFocus === true));
+      return ok ? json({ ok: true }) : json({ error: "Focus on the computer is off in the widget's settings" }, 403);
+    }
     if (path === '/api/dictate' && method === 'POST') {
       if (panelWidget(await config(), q.get('widget'), 'dictate')?.options?.control !== true)
         return json({ error: 'typing is off: turn on "Type the text on the computer" in the dictation widget\'s settings' }, 403);

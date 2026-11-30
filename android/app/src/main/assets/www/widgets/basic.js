@@ -1,4 +1,4 @@
-import { $, API, D, LEVEL_COLOR, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, ago, api, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, pages, curPage, gotoPageRef } from '../main.js';
+import { $, API, D, LEVEL_COLOR, phoneMediaArt, phoneMediaControl, phoneAudio, phoneMute, phoneVolume, setMediaChoice, swapOn, swapPhone, LOCALE, mediaHtml, METRICS, PANEL_HEADERS, PREVIEW, Q_STYLE, S_ORDER, ago, api, averageColor, buildLayout, buzz, cfg, chime, cfgVersion, chart, color, cssVar, currentProcessesSort, emit, fillIcon, fmtClock, clockPeriod, fmtDur, fmtHM, fmtMem, fmtReset, fmtTime, fmtValue, gotoProcesses, gpuMem, gpusOf, h, en, haptic, hasProcessesPage, hist, hour12, icon, keyButton, setKeyFace, labelled, levelOf, media, mediaPosMs, metricText, online, openSheet, paceInfo, pad, prRow, pushView, quotaProviders, quotaWanted, r1, registerProcessesSorter, renderStatus, ringSvg, setArtColor, configMark, configReadSince, localWriteStored, setMediaState, setVolDragging, shortDur, shortGpu, store, t, tick, toast, volDragging, wxBlock, wxDeg, wxIcon, emo, rich, tp, tpv, quotaText, pages, curPage, gotoPageRef, setFocusDim } from '../main.js';
 import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
@@ -1183,7 +1183,22 @@ W.pomodoro = {
       if (st.count && !custom.bad) count.append(h('span', 'sr-only', ' ' + t('w.a.sessionsToday', { n: st.count })));
       play.replaceChildren(icon(st.endsAt ? 'pause' : 'play'));
       labelled(play, t(st.endsAt ? 'w.a.pause' : 'w.a.start'));
+      syncFocus();
     };
+    // While a focus step runs: the computer in a Windows Focus session (Do not disturb) for the time left, and the panel
+    // dimmed, each with its option. They end with the step, a pause, a skip or a restart. A panel that loads with the
+    // timer stopped leaves the computer alone: its session ends at the time it was started for.
+    let wasFocusing = null;
+    function syncFocus() {
+      const focusing = !!st.endsAt && plan[st.step].kind === 'focus';
+      if (focusing === wasFocusing) return;
+      const first = wasFocusing === null;
+      wasFocusing = focusing;
+      if (o.dim === true) setFocusDim(focusing);
+      if (o.pcFocus !== true || (first && !focusing)) return;
+      api(`/api/focus?on=${focusing}&minutes=${Math.max(1, Math.ceil(remaining() / 60_000))}`, 'POST')
+        .catch(() => { if (focusing) toast(tp('Focus on the computer did not start'), 'warn', '🍅 Pomodoro', 4); });
+    }
     play.addEventListener('click', () => {
       haptic();
       if (st.endsAt && remaining() <= 0) {
@@ -1200,7 +1215,7 @@ W.pomodoro = {
       st.endsAt = null; st.left = total(); save(); render();
     });
     skip.addEventListener('click', () => { haptic(); advance(true); render(); });
-    return { update: render };
+    return { update: render, destroy() { if (o.dim === true && wasFocusing) setFocusDim(false); } };
   },
 };
 

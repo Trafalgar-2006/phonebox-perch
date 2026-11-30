@@ -870,6 +870,12 @@ input, textarea { caret-color: var(--accent); }
         <div class="row" style="margin-top:8px"><button class="btn sm" id="bridgeTest" onclick="bridgeTest()" data-i18n="s.bridge.test">Send a test notification</button></div>
       </div>
 
+      <div class="card" id="pcNotifyCard">
+        <h3>PC notifications on the panel</h3>
+        <p class="hint" style="margin:0 0 12px">New notifications on this computer (WhatsApp, Teams, Outlook, Discord…) show on the panel for a few seconds and stay in its notification list. Their text goes only to your own tablet over the Perch link. Off by default.</p>
+        <div class="row"><label class="switch"><input type="checkbox" data-bind="bridge.pcNotifications" aria-labelledby="pcNotifyLabel"><span></span></label> <span id="pcNotifyLabel">Show this PC's notifications on the panel</span></div>
+      </div>
+
       <div class="card">
         <h3 data-i18n="s.approvals.title">Claude Code permission prompts</h3>
         <p class="hint" style="margin:0 0 12px" data-i18n-html="s.approvals.hint">When Claude Code asks for permission, the phone shows the request with <b>Allow</b> and <b>Deny</b>. Install the hook for each agent you use; existing hook files are preserved and backed up.</p>
@@ -2101,6 +2107,14 @@ function optionField(w, o, onValChange) {
     }
     case 'number':
       return field(h('input', { type: 'number', min: o.min, max: o.max, step: o.step, value: v ?? '', style: { maxWidth: '140px' }, onchange: (e) => set(o.key, e.target.value === '' ? o.default : Number(e.target.value)) }));
+    case 'range': {
+      // a slider with its value beside it; saved when let go, the value shown while dragging
+      const shown = (x) => Number(x).toFixed(String(o.step ?? 1).split('.')[1]?.length ?? 0) + (o.unit === 'x' ? '×' : o.unit || '');
+      const out = h('output', { style: { minWidth: '3.2em', fontVariantNumeric: 'tabular-nums', color: 'var(--muted)' } }, shown(v ?? o.default));
+      return field(h('div', { class: 'row', style: { gap: '10px', alignItems: 'center' } },
+        h('input', { type: 'range', min: o.min, max: o.max, step: o.step, value: v ?? o.default, 'aria-label': plain(o.label), style: { flex: '1', maxWidth: '260px' },
+          oninput: (e) => { out.textContent = shown(e.target.value); }, onchange: (e) => set(o.key, Number(e.target.value)) }), out));
+    }
     case 'textarea':
       return field(h('textarea', { rows: /^command/.test(o.key) ? 3 : 4, style: /^command/.test(o.key) ? { fontFamily: 'Consolas, monospace', fontSize: '12.5px' } : {}, oninput: (e) => set(o.key, e.target.value) }, v ?? ''),
         o.key === 'command' ? h('span', { class: 'hint' }, t('s.js.runHint'))

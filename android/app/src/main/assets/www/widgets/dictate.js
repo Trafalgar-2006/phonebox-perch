@@ -47,6 +47,7 @@ const ROW = [['esc', 'Esc'], ['tab', 'Tab'], ['ctrl', 'Ctrl'], ['alt', 'Alt'], [
   ['left', '{arrow-left}'], ['up', '{arrow-up}'], ['down', '{arrow-down}'], ['right', '{arrow-right}'],
   ['backspace', '{delete}'], ['enter', '{corner-down-left}']];
 const MODS = ['ctrl', 'alt', 'shift', 'win'];
+const DEFAULT_SHORTCUTS = ['Copy=ctrl+c', 'Paste=ctrl+v', 'Undo=ctrl+z', 'Snip=win+shift+s', 'Alt+Tab=alt+tab'];
 // a hardware keyboard's keys (a Bluetooth keyboard on the phone), by KeyboardEvent.key
 const NAMED = { Enter: 'enter', Tab: 'tab', Escape: 'esc', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
   Delete: 'delete', Home: 'home', End: 'end', PageUp: 'pageup', PageDown: 'pagedown', Insert: 'insert' };
@@ -144,8 +145,30 @@ function keyboard(o, wq) {
   field.addEventListener('blur', restart);
   document.addEventListener('pb:pointer', restart);
 
+  // One-tap chips beside the field: shortcuts ("shortcuts", a "Label=keys" line each, e.g. "Snip=win+shift+s") and
+  // snippets ("snippets", a "Label=text" or plain text line each), typed at the computer's caret.
+  const lines = (v, fallback) => (Array.isArray(v) ? v : typeof v === 'string' ? v.split('\n') : fallback)
+    .map((l) => String(l).trim()).filter(Boolean)
+    .map((l) => { const i = l.indexOf('='); return i > 0 ? [l.slice(0, i).trim(), l.slice(i + 1).trim()] : [l.length > 18 ? l.slice(0, 17) + '…' : l, l]; })
+    .filter(([label, value]) => label && value);
+  const typeSnippet = (text) => {
+    steps.push({ text: field.value + Array.from(text).slice(0, MAX_CHARS).join(''), key: null });
+    field.value = last = '';
+    pump();
+  };
+  const chip = (label, run, cls) => {
+    const b = h('button', cls, label);
+    b.disabled = o.control !== true;
+    b.addEventListener('pointerdown', (e) => e.preventDefault()); // keeps the phone's keyboard up, like the row
+    b.onclick = () => { haptic(); run(); };
+    return b;
+  };
+  const chips = h('div', 'kb-chips',
+    ...lines(o.shortcuts, DEFAULT_SHORTCUTS).map(([label, keys]) => chip(label, () => press(keys.toLowerCase().replace(/\s+/g, '')), 'kb-chip')),
+    ...lines(o.snippets, []).map(([label, text]) => chip(label, () => typeSnippet(text), 'kb-chip snip')));
+
   return {
-    field, row, restart,
+    field, row, chips, restart,
     destroy() { alive = false; document.removeEventListener('pb:pointer', restart); },
   };
 }
@@ -162,7 +185,7 @@ W.dictate = {
     const kb = o.keyboard === true ? keyboard(o, wq) : null;
     if (kb) {
       box.classList.add('kb');
-      box.append(h('div', 'kb-line', mic, kb.field), kb.row);
+      box.append(h('div', 'kb-line', mic, kb.field, kb.chips), kb.row);
     } else box.append(mic, said, note);
 
     let alive = true, session = 0;

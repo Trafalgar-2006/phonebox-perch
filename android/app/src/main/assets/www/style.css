@@ -1870,6 +1870,13 @@ html.beat-3 .dc-mic.on { opacity: .7; }
 .kb-key:active { background: rgba(255, 255, 255, .14); transform: scale(.96); }
 .kb-key.on { background: color-mix(in srgb, var(--accent, #60a5fa) 28%, transparent); border-color: var(--accent, #60a5fa); }
 .kb-key:disabled { opacity: .4; }
+.kb-chips { display: flex; gap: 6px; flex: 0 1 auto; max-width: 62%; overflow-x: auto; scrollbar-width: none; }
+.kb-chips::-webkit-scrollbar { display: none; }
+.kb-chips:empty { display: none; }
+.kb-chip { flex: 0 0 auto; height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .06); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.kb-chip:active { background: rgba(255, 255, 255, .14); transform: scale(.96); }
+.kb-chip.snip { color: var(--muted); font-weight: 500; }
+.kb-chip:disabled { opacity: .4; }
 /* Settings › Display › controls at the top (#181): the page dots and the Allow / Deny buttons move up, for a panel that
    stands below the screen, where the bottom edge is hard to reach */
 body.controls-top #dots { bottom: auto; top: 0; }

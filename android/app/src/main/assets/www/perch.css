@@ -102,6 +102,8 @@ input, textarea { caret-color: var(--accent, #3a86f8); }
 .art-wrap:has(img.on) { background: var(--ink); }
 .art-wrap img { filter: grayscale(1) contrast(1.18) brightness(1.06); mix-blend-mode: multiply; transition: opacity .45s cubic-bezier(.16, 1, .3, 1); }
 .art-ph { color: var(--dim); }
+/* the note marks an empty sleeve only: hidden once artwork has loaded (it comes after the image, so it painted over it) */
+.art-wrap img.on ~ .art-ph { display: none; }
 .m-app { color: var(--muted); }
 .w:not(.has-widget-font) .m-title { font-family: var(--display); font-stretch: 75%; }
 .m-title {
@@ -190,6 +192,9 @@ input, textarea { caret-color: var(--accent, #3a86f8); }
 .kb-key { border: 0; border-radius: var(--r); background: var(--card-hi); font-weight: 650; letter-spacing: .04em; }
 .kb-key:active { background: #253047; }
 .kb-key.on { background: var(--accent, #3a86f8); color: var(--ink-black); }
+.kb-chip { border: 0; border-radius: var(--r); background: var(--card-hi); text-transform: uppercase; letter-spacing: .1em; font-size: 11.5px; font-weight: 650; color: var(--text); }
+.kb-chip:active { background: #253047; }
+.kb-chip.snip { text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 500; color: var(--muted); }
 .kb .dc-mic { border: 0; background: var(--card-hi); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -202,6 +207,8 @@ input, textarea { caret-color: var(--accent, #3a86f8); }
 .deck-trackpad-hint { text-transform: uppercase; letter-spacing: .14em; font-weight: 600; font-size: 10.5px; color: var(--muted); opacity: 1; }
 .deck-trackpad-bar { background: rgba(241, 239, 232, .03); border-color: var(--line); }
 .deck-trackpad-bar.is-scrolling { background: color-mix(in srgb, var(--accent, #3a86f8) 22%, transparent); }
+.deck-trackpad-rzone { border-color: var(--line); border-top-left-radius: var(--r); }
+.deck-trackpad-rzone span { text-transform: uppercase; letter-spacing: .14em; font-weight: 600; color: var(--dim); opacity: 1; }
 :is(.deck-channel, .deck-button, .deck-hold, .radio-card, .chip-btn) { background: var(--card-hi); border-color: transparent; border-radius: var(--r); box-shadow: none; background-image: none; }
 .radio-card.is-playing, .radio-carousel .radio-card.is-playing {
   background: color-mix(in srgb, var(--accent, #3a86f8) 22%, var(--card)); border-color: var(--accent, #3a86f8); box-shadow: none;

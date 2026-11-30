@@ -82,7 +82,7 @@ cd android
 Run the Windows agent from the repository root:
 
 ```powershell
-dotnet run --project agent/PhoneBox.Agent -f net10.0-windows10.0.19041.0
+dotnet run --project agent/PhoneBox.Agent -f net10.0-windows10.0.22621.0
 ```
 
 

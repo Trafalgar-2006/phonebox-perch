@@ -30,7 +30,7 @@ if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw '.NET 10 SD
 $stage = Join-Path ([IO.Path]::GetTempPath()) ('phonebox-publish-' + [guid]::NewGuid().ToString('N'))
 try {
     Write-Host '==> Publishing agent'
-    dotnet publish (Join-Path $root 'agent\PhoneBox.Agent') -c Release -f net10.0-windows10.0.19041.0 -o $stage --nologo -v q --disable-build-servers
+    dotnet publish (Join-Path $root 'agent\PhoneBox.Agent') -c Release -f net10.0-windows10.0.22621.0 -o $stage --nologo -v q --disable-build-servers
     if ($LASTEXITCODE) { throw "dotnet publish failed (exit code $LASTEXITCODE); the installed agent was not updated" }
     if (-not (Test-Path -LiteralPath (Join-Path $stage 'PhoneBoxAgent.exe') -PathType Leaf)) {
         throw 'publish failed: staged agent executable not found'

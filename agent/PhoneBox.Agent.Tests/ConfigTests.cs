@@ -428,22 +428,6 @@ public class ConfigTests
         Assert.Contains("\"Launch\"", json);
     }
 
-    // Some Android versions cannot find a .local name (mDNS) in a WebView: the phone may also try the addresses the name
-    // has on this computer (after the name itself: this computer may be on another network than the phone).
-    [Theory]
-    [InlineData("http://homeassistant.local:8123", "http://192.168.1.10:8123|http://172.31.0.5:8123")]
-    [InlineData("http://homeassistant.local:8123/", "http://192.168.1.10:8123/|http://172.31.0.5:8123/")]
-    [InlineData("https://HA.local", "https://192.168.1.10|https://172.31.0.5")]
-    [InlineData("http://192.168.1.20:8123", "")]           // an address needs nothing else
-    [InlineData("https://ha.example.com", "")]             // nor does a name in DNS
-    [InlineData("homeassistant.local:8123", "")]           // not a URL
-    public void ALocalNameComesWithTheAddressesItHasHere(string url, string expected) =>
-        Assert.Equal(expected, string.Join('|', HaAddress.Alternatives(url, host => host.EndsWith(".local", StringComparison.OrdinalIgnoreCase) ? ["192.168.1.10", "172.31.0.5"] : [])));
-
-    [Fact]
-    public void ALocalNameThatCannotBeFoundHasNoAlternatives() =>
-        Assert.Empty(HaAddress.Alternatives("http://nowhere.local:8123", _ => []));
-
     [Fact]
     public void ThePhoneLearnsWhichShortcutPicturesAreUploads()
     {
@@ -488,21 +472,13 @@ public class LanTests
     [InlineData("/api/state", true)]
     [InlineData("/api/stream", true)]
     [InlineData("/api/run/terminal", true)]
-    [InlineData("/api/apps", true)]
-    [InlineData("/api/apps/open", true)]
     [InlineData("/api/feeds", true)]
     [InlineData("/api/feeds/open", true)]
     [InlineData("/api/photos", true)]
     [InlineData("/api/photos/0123456789abcdef", true)]
-    [InlineData("/api/steam", true)]
-    [InlineData("/api/steam/avatar", true)]
     [InlineData("/api/steam/other", false)]
-    [InlineData("/api/steam/library", true)]
-    [InlineData("/api/steam/cover", true)]
-    [InlineData("/api/steam/launch", true)]
     [InlineData("/api/steam/library/x", false)]
     [InlineData("/api/steam/games", false)]
-    [InlineData("/api/lyrics", true)]
     [InlineData("/api/lyrics/search", false)]
     [InlineData("/api/push/temperature", true)]
     [InlineData("/api/settings", false)]

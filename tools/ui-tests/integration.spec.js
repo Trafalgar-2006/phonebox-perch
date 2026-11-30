@@ -1138,3 +1138,26 @@ test('the Trackpad widget does not drift the cursor during staggered 2-finger sc
   expect(errors).toEqual([]);
   await ctx.close();
 });
+
+// Pomodoro "Focus on the computer": a Windows Focus session while a focus step runs, ended by a pause; nothing without the option
+test('the Pomodoro puts the computer in a Focus session while a focus step runs', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  const run = async (options) => {
+    await layout(page, [widget('pomodoro', { focus: 25, ...options })]);
+    await page.evaluate(() => {
+      window.__focus = [];
+      const f = window.fetch;
+      window.fetch = (u, init) => { if (String(u).includes('/api/focus')) window.__focus.push(String(u).split('?')[1]); return f(u, init); };
+    });
+    const play = page.locator('.w-pomodoro .pomo-btns .pb.main');
+    await play.click(); // start
+    await page.waitForTimeout(1200);
+    await play.click(); // pause
+    await page.waitForTimeout(600);
+    return page.evaluate(() => window.__focus);
+  };
+  const calls = await run({ pcFocus: true });
+  expect(calls).toEqual(['on=true&minutes=25', 'on=false&minutes=25']);
+  expect(await run({})).toEqual([]);
+  expect(errors).toEqual([]);
+});

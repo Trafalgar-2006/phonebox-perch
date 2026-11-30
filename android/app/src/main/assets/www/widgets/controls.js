@@ -879,6 +879,13 @@ W.trackpad = {
     pad.setAttribute('role', 'region');
     pad.setAttribute('aria-label', o.title || tp('Trackpad'));
     if (scrollBarEl) pad.append(scrollBarEl);
+    // the lower-right corner a tap right-clicks in, marked so it can be found (beside a right-hand scroll bar)
+    const rzoneEl = controlEnabled && o.rightClickZone !== false ? h('div', 'deck-trackpad-rzone', h('span', null, tp('Right click'))) : null;
+    if (rzoneEl) {
+      rzoneEl.setAttribute('aria-hidden', 'true');
+      if (scrollBarEl && scrollBar === 'right') rzoneEl.style.right = scrollBarWidth + 'px';
+      pad.append(rzoneEl);
+    }
     box.append(h('div', 'w-title', o.title || en('Trackpad')), pad);
 
     if (!controlEnabled) {
@@ -921,15 +928,35 @@ W.trackpad = {
       }
     }
 
-    // Windows Precision Touchpad ballistics curve: 3.5x base gain with controlled +1.6x dynamic flick boost
+    // Pointer ballistics, v in CSS px per ms: about 1:1 while the finger moves slowly (aiming at a small target), rising
+    // smoothly to 5x for a quick flick across the screen. The agent places the pointer absolutely, so Windows' own
+    // pointer speed and "Enhance pointer precision" don't stack on top of this.
     function getGain(v) {
-      const vp = v * v;
-      return 3.5 + (1.6 * vp) / (2.0 + vp);
+      const v2 = v * v;
+      return 1 + (4 * v2) / (v2 + 0.8);
     }
 
     let accDx = 0, accDy = 0, moveScheduled = false;
     let initMoveDx = 0, initMoveDy = 0, landingTimer = null;
     const LANDING_GRACE_MS = 40;
+    // The pointer follows the finger once it has moved 6 px, or 2 px after 150 ms on the pad: a deliberate small
+    // correction moves it (a plain 6 px wait swallowed those), while a quick tap's wobble never nudges it. A touch that
+    // still ends as a tap takes back what it moved, so the click lands where the pointer was.
+    const ENGAGE_PX = 2, ENGAGE_MS = 150, TAP_SLOP_PX = 6;
+    let engaged = false, touchDx = 0, touchDy = 0;
+    function pointerMove(dx, dy) { touchDx += dx; touchDy += dy; queueMove(dx, dy); }
+    function undoTouchMove() {
+      if (touchDx || touchDy) { queueMove(-touchDx, -touchDy); flushMove(); }
+      touchDx = 0; touchDy = 0;
+    }
+    // A tap in the lower-right corner is a right click, as on a Windows touchpad (option "Right-click corner").
+    const rightClickZone = Boolean(rzoneEl);
+    const zoneEl = rzoneEl;
+    function inRightClickZone(x, y) {
+      if (!zoneEl) return false;
+      const z = zoneEl.getBoundingClientRect();
+      return x >= z.left && x <= z.right && y >= z.top && y <= z.bottom;
+    }
     function clearPendingInitMove() {
       if (landingTimer) { clearTimeout(landingTimer); landingTimer = null; }
       initMoveDx = 0; initMoveDy = 0;
@@ -1200,6 +1227,7 @@ W.trackpad = {
       if (!isBar && activePointers.size === 1) {
         moved = false;
         tapFired = false;
+        engaged = false; touchDx = 0; touchDy = 0;
         if (doubleTapDrag) {
           if (pendingTapTimer) {
             const withinInterval = now - lastTapUpTime < holdDuration;
@@ -1294,19 +1322,23 @@ W.trackpad = {
           pt.lastMoveTime = now;
         }
         const moveDx = rawDx * gain * sensitivity, moveDy = rawDy * gain * sensitivity;
-        // Keep <=6 px tap jitter buffered until movement intent (>6 px) is established, and defer initial moves briefly for 2-finger landings
-        if (!isDragging && (!moved || now - pt.downTime < LANDING_GRACE_MS)) {
+        if (!engaged) {
+          const dist = Math.hypot(e.clientX - pt.startX, e.clientY - pt.startY);
+          engaged = dist > TAP_SLOP_PX || (dist > ENGAGE_PX && now - pt.downTime > ENGAGE_MS);
+        }
+        // Keep sub-2 px jitter buffered until the finger really moves, and defer initial moves briefly for 2-finger landings
+        if (!isDragging && (!engaged || now - pt.downTime < LANDING_GRACE_MS)) {
           initMoveDx += moveDx;
           initMoveDy += moveDy;
-          if (!landingTimer && moved) {
+          if (!landingTimer && engaged) {
             landingTimer = setTimeout(() => {
               landingTimer = null;
-              if (destroyed || maxActivePointers !== 1 || activePointers.size !== 1 || (!moved && !isDragging)) {
+              if (destroyed || maxActivePointers !== 1 || activePointers.size !== 1 || (!engaged && !isDragging)) {
                 initMoveDx = 0; initMoveDy = 0;
                 return;
               }
               if (initMoveDx !== 0 || initMoveDy !== 0) {
-                queueMove(initMoveDx, initMoveDy);
+                pointerMove(initMoveDx, initMoveDy);
                 initMoveDx = 0; initMoveDy = 0;
               }
             }, Math.max(0, LANDING_GRACE_MS - (now - pt.downTime)));
@@ -1315,7 +1347,7 @@ W.trackpad = {
           if (landingTimer) { clearTimeout(landingTimer); landingTimer = null; }
           const totalDx = initMoveDx + moveDx, totalDy = initMoveDy + moveDy;
           initMoveDx = 0; initMoveDy = 0;
-          queueMove(totalDx, totalDy);
+          pointerMove(totalDx, totalDy);
         }
       } else if (activePointers.size === 2) {
         if (isDragging) {
@@ -1400,7 +1432,12 @@ W.trackpad = {
           feel('click');
         }
       } else if (!moved && !tapFired && e.type !== 'pointercancel') {
-        if (maxActivePointers === 1 && duration < 300) {
+        if (maxActivePointers === 1 && duration < 300) undoTouchMove();
+        if (maxActivePointers === 1 && duration < 300 && rightClickZone && pt && inRightClickZone(pt.startX, pt.startY)) {
+          send({ type: 'rightClick' });
+          feel('rightClick');
+          tapFired = true;
+        } else if (maxActivePointers === 1 && duration < 300) {
           if (doubleTapDrag) {
             lastTapUpTime = performance.now();
             pendingTapTimer = setTimeout(flushPendingTap, holdDuration);
@@ -1435,7 +1472,7 @@ W.trackpad = {
       }
       if (activePointers.size === 0) {
         const shouldCoast = !sequenceCancelled && e.type !== 'pointercancel' && !gestureFired && maxActivePointers === 2 && moved;
-        maxActivePointers = 0; moved = false; tapFired = false; sequenceCancelled = false;
+        maxActivePointers = 0; moved = false; tapFired = false; sequenceCancelled = false; engaged = false;
         gestureFired = false; gestureBase = null; scrollSince = 0; slide = null;
         if (scrollBarEl) scrollBarEl.classList.remove('is-scrolling');
         flushMove(); flushScroll();
