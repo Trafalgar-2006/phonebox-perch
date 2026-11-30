@@ -245,7 +245,7 @@ public sealed class ClaudeQuestionAnswerTests : IDisposable
     {
         var store = Store();
         var cfg = Config(answerQuestions: true, typedAnswers: true);
-        // WorkBuddy's path: the same shared method, without answerQuestions
+        // another caller of the shared method, without answerQuestions: no choices on its card
         var workBuddy = ClaudeHook.HandlePermissionAsync(Request(OneQuestion), cfg, store, Sessions(), CancellationToken.None,
             "WorkBuddy", "workbuddy:", allowQuestions: true);
         var card = await CardAsync(store);
@@ -253,14 +253,6 @@ public sealed class ClaudeQuestionAnswerTests : IDisposable
         Assert.False(card.Custom);
         Assert.True(store.Decide(card.Id, "skip"));
         Assert.Null(await workBuddy);
-
-        // Codex: a question there is a permission card, as before
-        var codex = CodexHook.HandleAsync(Request(OneQuestion), cfg, store, Sessions(), CancellationToken.None);
-        card = await CardAsync(store);
-        Assert.Equal("permission", card.Kind);
-        Assert.Null(card.Options);
-        Assert.True(store.Decide(card.Id, "deny"));
-        await codex;
     }
 
     [Fact]

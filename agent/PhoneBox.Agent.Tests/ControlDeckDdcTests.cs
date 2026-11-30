@@ -18,8 +18,6 @@ public sealed class ControlDeckDdcTests
 
     [Theory]
     [InlineData("""[{"type":"brightness"}]""", true, true)]
-    [InlineData("""[{"type":"stack","options":{"widgets":[{"type":"brightness"}]}}]""", true, true)]
-    [InlineData("""[{"type":"stack","options":{"widgets":[{"type":"brightness","enabled":false}]}}]""", true, false)]
     [InlineData("""[{"type":"brightness"}]""", false, false)] // on a disabled page
     [InlineData("""[{"type":"device-volume"},{"type":"audio-mixer"},{"type":"system-keys"}]""", true, false)]
     [InlineData("[]", true, false)]

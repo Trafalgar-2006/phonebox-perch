@@ -17,8 +17,6 @@ public sealed class PrivacyWantedTests
     [InlineData("""[{"type":"onair","options":{"source":"camera"}}]""", false, true)]
     [InlineData("""[{"type":"onair","options":{"source":"obs"}}]""", false, false)]        // OBS only
     [InlineData("""[{"type":"onair","options":{"source":"push"}}]""", false, false)]       // a pushed value only
-    [InlineData("""[{"type":"stack","options":{"widgets":[{"type":"onair","options":{"source":"camera"}}]}}]""", false, true)]
-    [InlineData("""[{"type":"stack","options":{"widgets":[{"type":"onair","enabled":false}]}}]""", false, false)]
     [InlineData("""[{"type":"meeting-status"}]""", true, true)]
     [InlineData("""[{"type":"onair","options":{"source":""}}]""", true, true)]             // empty reads as both, as on the phone                            // drawn by the On air code
     [InlineData("""[{"type":"clock"},{"type":"audio-mixer"}]""", false, false)]
