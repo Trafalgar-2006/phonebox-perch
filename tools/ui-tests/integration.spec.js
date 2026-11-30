@@ -1251,3 +1251,21 @@ test('the Pomodoro puts the computer in a Focus session while a focus step runs'
   expect(await run({})).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+// The Notifications card keeps what a toast showed (this PC's notifications, Perch's alerts), newest first; Clear empties it
+test('the Notifications card lists notifications newest first and clears', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await layout(page, [widget('inbox')]);
+  await expect(page.locator('.w-inbox .empty')).toContainText("This PC's notifications");
+  await page.evaluate(async () => {
+    const m = await import('/panel/main.js');
+    m.handleNotify({ title: 'WhatsApp · Mom', text: 'Dinner at 8?', level: 'info', vibrate: false });
+    m.handleNotify({ title: 'Claude usage high', text: 'Claude 5-hour 82%', level: 'warn', vibrate: false });
+  });
+  await expect(page.locator('.w-inbox .ib-i')).toHaveCount(2);
+  await expect(page.locator('.w-inbox .ib-i').first()).toContainText('Claude usage high');
+  await expect(page.locator('.w-inbox .ib-i').nth(1)).toContainText('Dinner at 8?');
+  await page.locator('.w-inbox .mini-btn').click();
+  await expect(page.locator('.w-inbox .ib-i')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

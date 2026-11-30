@@ -244,3 +244,16 @@ input, textarea { caret-color: var(--accent, #3a86f8); }
 .ap-opt:active small { color: var(--ink-black); }
 .ap-custom input { border-radius: var(--r); border: 0; background: var(--bg); }
 .ap-custom input:focus { border: 0; box-shadow: inset 0 -2px 0 var(--accent, #3a86f8); }
+
+/* ---- notifications: flat rows, a small dot in the level's colour (no side stripe) ---- */
+.ib-i { border-left: 0; border-radius: var(--r); background: var(--card-hi); padding: 7px 10px; }
+.ib-h b { display: flex; align-items: center; gap: 7px; color: var(--text); font-weight: 650; }
+.ib-h b::before { content: ""; flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--lc, var(--dim)); }
+.ib-h span { color: var(--dim); font-size: 11px; }
+.ib-t { color: var(--muted); }
+.w-inbox .empty { color: var(--dim); white-space: normal; }
+
+/* ---- Pomodoro: the focus step in the spot ink (red is for warnings here), breaks in its pale tint ---- */
+.w-pomodoro { --q: var(--accent, #3a86f8); }
+.w-pomodoro.brk, .w-pomodoro.long { --q: #a9c4f4; }
+.w-pomodoro .pomo-btns .pb.main { background: var(--q); color: var(--ink-black); }

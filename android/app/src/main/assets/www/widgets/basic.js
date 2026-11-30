@@ -1264,6 +1264,31 @@ W.pomodoro = {
   },
 };
 
+// Notifications: this PC's notifications and Perch's own alerts (rules, Claude usage), newest first, so a toast that
+// came while nobody looked can still be read
+W.inbox = {
+  needs: ['notes', 'tick'],
+  create(box) {
+    const list = h('div', 'inbox');
+    const clear = h('button', 'mini-btn', tp('Clear'));
+    clear.addEventListener('click', () => { haptic(); D.notes = []; store.set('notes', []); emit('notes'); });
+    box.append(h('div', 'w-title', en('Notifications'), clear), list);
+    let shown = '';
+    return {
+      update(kind) {
+        const key = D.notes.length + ':' + (D.notes[0]?.at || 0) + ':' + Math.floor(Date.now() / 60000);
+        if (key === shown && kind === 'tick') return;
+        shown = key;
+        list.replaceChildren(...(D.notes.length ? D.notes.map((n) => {
+          const e = h('div', 'ib-i', h('div', 'ib-h', h('b', null, n.title || n.text), h('span', null, ago(n.at))), n.title && n.text ? h('div', 'ib-t', n.text) : null);
+          e.style.setProperty('--lc', LEVEL_COLOR[n.level] || 'var(--dim)');
+          return e;
+        }) : [h('div', 'empty', t('w.notifyEmpty'))]));
+      },
+    };
+  },
+};
+
 W.focushistory = {
   needs: ['tick'],
   create(box) {

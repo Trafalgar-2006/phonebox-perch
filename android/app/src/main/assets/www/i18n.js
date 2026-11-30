@@ -402,7 +402,7 @@
       'w.longBreak': 'Long break',
       'w.noSessionsToday': 'No sessions yet today',
       'w.setDateFormat': 'Set a date as YYYY-MM-DD HH:MM',
-      'w.notifyEmpty': 'Nothing yet.\nSend one with POST /api/notify',
+      'w.notifyEmpty': "Nothing yet. This PC's notifications and Perch's alerts show up here.",
       'w.noMedia': 'No media playing',
       'w.noEvents': 'No upcoming events',
 
