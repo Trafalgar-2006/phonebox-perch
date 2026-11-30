@@ -263,6 +263,14 @@ public sealed class DisplayConfig
 
     /// <summary>Over USB, turn off Android's screen saver (it starts on the dock / charger) and keep the phone awake while it is plugged in.</summary>
     public bool KeepAwake { get; set; } = true;
+    /// <summary>
+    /// With <see cref="KeepAwake"/>: let the tablet's other apps be used, and bring the panel back once it sits idle for
+    /// <see cref="IdleToPanelSec"/>. Over USB the agent makes Perch Android's screen saver on the charger and lets the
+    /// screen time out after that long; the panel keeps its own screen on while it shows.
+    /// </summary>
+    public bool IdleToPanel { get; set; }
+    /// <summary>How long the tablet sits untouched in another app before the panel comes back (30 s to 30 min).</summary>
+    public int IdleToPanelSec { get; set; } = 120;
     /// <summary>Over USB, wake the phone and open PhoneBox when it is plugged in (or adb reconnects). Off: the panel opens only
     /// when you start it on the phone, from the tray or the settings page.</summary>
     public bool OpenOnConnect { get; set; } = true;
@@ -829,6 +837,7 @@ public sealed partial class ConfigStore(string path)
         c.Display.PageBar = c.Display.PageBar is "dots" or "auto" or "bar" or "hidden" ? c.Display.PageBar : "dots";
         c.Display.PageBarSide = c.Display.PageBarSide is "bottom" or "left" or "right" ? c.Display.PageBarSide : "bottom";
         c.Display.IdleReturnSec = Math.Clamp(c.Display.IdleReturnSec, 0, 3600);
+        c.Display.IdleToPanelSec = Math.Clamp(c.Display.IdleToPanelSec, 30, 1800);
         c.Display.IdleDimMin = Math.Clamp(c.Display.IdleDimMin, 0, 1440);
         c.Display.Wallpaper ??= new();
         c.Display.Wallpaper.Dim = Math.Clamp(c.Display.Wallpaper.Dim, 0, 90);

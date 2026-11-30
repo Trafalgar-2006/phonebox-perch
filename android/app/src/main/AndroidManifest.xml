@@ -47,6 +47,18 @@
             android:readPermission="android.permission.DUMP"
             android:writePermission="android.permission.DUMP" />
 
+        <!-- The screen saver: an idle tablet on charge comes back to the panel (Settings › Display › Screen saver). -->
+        <service
+            android:name=".PerchDream"
+            android:exported="true"
+            android:label="Perch"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"

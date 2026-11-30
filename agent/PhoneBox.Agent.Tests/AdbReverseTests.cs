@@ -662,6 +662,37 @@ public sealed class AdbReverseTests : IDisposable
         Assert.Equal(secondPhone ? 1 : 0, calls.Count(call => call == "-s FAKE2 " + awake));
     }
 
+    // "Return to Perch when idle": Perch becomes the screen saver on the charger, the screen may time out after the
+    // chosen time in other apps (stay-awake off), and turning it off again brings back the plain keep-awake settings
+    [Fact]
+    public async Task IdleToPanelMakesPerchTheScreenSaverAndLetsTheScreenTimeOut()
+    {
+        const string rule = "UsbFfs tcp:8765 tcp:8765";
+        var fake = FakeAdb(["FAKE1"], rule, null);
+        var path = Path.Combine(_dir, "config.json");
+        File.WriteAllText(path, JsonSerializer.Serialize(new { adbPath = fake, display = new { homeScreen = false, keepAwake = true, idleToPanel = true, idleToPanelSec = 90 } }));
+        var store = new ConfigStore(path);
+        using var adb = new AdbReverse(store, NullLogger<AdbReverse>.Instance);
+        var ensure = typeof(AdbReverse).GetMethod("Ensure", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        Task Pass() => (Task)ensure.Invoke(adb, [CancellationToken.None])!;
+
+        await Pass();
+        var calls = Calls();
+        Assert.Contains("-s FAKE1 shell settings put secure screensaver_components net.oxog.phonebox.deskpanel/.PerchDream", calls);
+        Assert.Contains("-s FAKE1 shell settings put secure screensaver_enabled 1", calls);
+        Assert.Contains("-s FAKE1 shell settings put secure screensaver_activate_on_sleep 1", calls);
+        Assert.Contains("-s FAKE1 shell settings put system screen_off_timeout 90000", calls);
+        Assert.Contains("-s FAKE1 shell settings put global stay_on_while_plugged_in 0", calls);
+        Assert.DoesNotContain("-s FAKE1 shell settings put global stay_on_while_plugged_in 7", calls);
+
+        // switched off: the keep-awake writes come back on the next round
+        Assert.Null(store.Save(JsonSerializer.Serialize(new { adbPath = fake, display = new { homeScreen = false, keepAwake = true, idleToPanel = false } })));
+        await Pass();
+        calls = Calls();
+        Assert.Contains("-s FAKE1 shell settings put secure screensaver_enabled 0", calls);
+        Assert.Contains("-s FAKE1 shell settings put global stay_on_while_plugged_in 7", calls);
+    }
+
     [Theory]
     [InlineData("", "7")]       // no phone named: standby does nothing, today's value stays
     [InlineData("FAKE1", "0")]  // the named phone gets the standby value

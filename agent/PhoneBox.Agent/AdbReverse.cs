@@ -14,6 +14,8 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
 {
     public const string PanelActivity = "net.oxog.phonebox.deskpanel/.MainActivity";
     private const string HomeAlias = "net.oxog.phonebox.deskpanel/.HomeAlias";
+    /// <summary>The app's screen saver (PerchDream): it brings the panel back to an idle tablet on the charger.</summary>
+    private const string PerchDream = "net.oxog.phonebox.deskpanel/.PerchDream";
     private readonly HashSet<string> _homeSet = [];
     private readonly HashSet<string> _awakeSet = [];
     /// <summary>Phones this agent process has already woken since it started (see LightPanel).</summary>
@@ -881,12 +883,34 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
             _standbyNoSerialLogged = true;
         }
         else _standbyNoSerialLogged = false;
-        var stayOn = standby ? "0" : "7";
+        // "Return to Perch when idle": the screen may time out in the tablet's other apps, and Android's screen saver on the
+        // charger is Perch, which brings the panel back (the panel keeps its own screen on while it shows)
+        var idleToPanel = cfg.Get().Display.IdleToPanel;
+        var idleSec = cfg.Get().Display.IdleToPanelSec;
+        var stayOn = standby || idleToPanel ? "0" : "7";
+        var mode = keepAwake ? (idleToPanel ? $"idle{idleSec}" : "on") : "off";
         // the applied-state key carries which branch applied it: the keep-awake-off branch writes only
         // stay_on, and sharing one key would let that half-apply silence the screen-saver writes later
-        if (keepAwake)
+        if (keepAwake && idleToPanel)
         {
-            foreach (var d in devices.Where(d => !_awakeSet.Contains($"{d}:{stayOn}:on") && !_missingApp.Contains(d) && !unreachable.Contains(d)))
+            foreach (var d in devices.Where(d => !_awakeSet.Contains($"{d}:{stayOn}:{mode}") && !_missingApp.Contains(d) && !unreachable.Contains(d)))
+            {
+                await Adb(adb, ["-s", d, "shell", "settings", "put", "secure", "screensaver_components", PerchDream], ct);
+                await Adb(adb, ["-s", d, "shell", "settings", "put", "secure", "screensaver_enabled", "1"], ct);
+                await Adb(adb, ["-s", d, "shell", "settings", "put", "secure", "screensaver_activate_on_dock", "1"], ct);
+                await Adb(adb, ["-s", d, "shell", "settings", "put", "secure", "screensaver_activate_on_sleep", "1"], ct);
+                await Adb(adb, ["-s", d, "shell", "settings", "put", "system", "screen_off_timeout", (idleSec * 1000).ToString(System.Globalization.CultureInfo.InvariantCulture)], ct);
+                if (!standby || await RememberStayOn(adb, d, ct))
+                {
+                    await Adb(adb, ["-s", d, "shell", "settings", "put", "global", "stay_on_while_plugged_in", stayOn], ct);
+                    _awakeSet.Add($"{d}:{stayOn}:{mode}");
+                    log.LogInformation("{Device}: Perch returns after {Seconds} s idle (screen saver), stay_on_while_plugged_in={StayOn}", d, idleSec, stayOn);
+                }
+            }
+        }
+        else if (keepAwake)
+        {
+            foreach (var d in devices.Where(d => !_awakeSet.Contains($"{d}:{stayOn}:{mode}") && !_missingApp.Contains(d) && !unreachable.Contains(d)))
             {
                 await Adb(adb, ["-s", d, "shell", "settings", "put", "secure", "screensaver_enabled", "0"], ct);
                 await Adb(adb, ["-s", d, "shell", "settings", "put", "secure", "screensaver_activate_on_dock", "0"], ct);
@@ -894,7 +918,7 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
                 if (!standby || await RememberStayOn(adb, d, ct))
                 {
                     await Adb(adb, ["-s", d, "shell", "settings", "put", "global", "stay_on_while_plugged_in", stayOn], ct);
-                    _awakeSet.Add($"{d}:{stayOn}:on");
+                    _awakeSet.Add($"{d}:{stayOn}:{mode}");
                     log.LogInformation("{Device}: screen saver off, stay_on_while_plugged_in={StayOn}", d, stayOn);
                 }
             }
@@ -907,18 +931,18 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
             // phone reports plugged, that system flag outvotes the app releasing its own hold even though
             // the app was never the one holding the screen on. The standby override therefore lands
             // independently of KeepAwake; the screen-saver writes stay the optional part.
-            foreach (var d in devices.Where(d => !_awakeSet.Contains($"{d}:{stayOn}:off") && !_missingApp.Contains(d) && !unreachable.Contains(d)))
+            foreach (var d in devices.Where(d => !_awakeSet.Contains($"{d}:{stayOn}:{mode}") && !_missingApp.Contains(d) && !unreachable.Contains(d)))
             {
                 if (await RememberStayOn(adb, d, ct))
                 {
                     await Adb(adb, ["-s", d, "shell", "settings", "put", "global", "stay_on_while_plugged_in", stayOn], ct);
-                    _awakeSet.Add($"{d}:{stayOn}:off");
+                    _awakeSet.Add($"{d}:{stayOn}:{mode}");
                     log.LogInformation("{Device}: standby cleared stay_on_while_plugged_in (keep awake off)", d);
                 }
             }
         }
         else _awakeSet.Clear();
-        _awakeSet.IntersectWith(devices.Select(d => $"{d}:{stayOn}:{(keepAwake ? "on" : "off")}"));
+        _awakeSet.IntersectWith(devices.Select(d => $"{d}:{stayOn}:{mode}"));
         Report($"phone connected: {Devices}");
     }
 
