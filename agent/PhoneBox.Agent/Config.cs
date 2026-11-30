@@ -316,18 +316,18 @@ public sealed class ClaudeConfig
     /// <summary>Only use the phone when the PC has been idle for a minute (you are away from the keyboard).</summary>
     public bool OnlyWhenAway { get; set; }
     /// <summary>When a Claude Code turn ends, put a card with a text field on the phone; a typed reply becomes Claude's
-    /// next instruction (through the Stop hook). It lets the phone tell Claude what to do, so it stays off until you
-    /// turn it on, and the session waits for the card until it is answered or its time runs out.</summary>
-    public bool ReplyOnStop { get; set; }
+    /// next instruction (through the Stop hook), and the session waits for the card until it is answered, Done is
+    /// tapped or its time runs out. On by default here (the owner's choice); "Only when I am away" still applies.</summary>
+    public bool ReplyOnStop { get; set; } = true;
     /// <summary>Answer a Claude Code question (AskUserQuestion) on the phone: one question with one set of choices (not
     /// multi-select) shows its choices as buttons, and the pick goes back to Claude Code. Any other question stays a text
-    /// card, answered on the computer. Off until you turn it on.</summary>
+    /// card, answered on the computer. On by default here (the owner's choice).</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
-    public bool AnswerQuestions { get; set; }
+    public bool AnswerQuestions { get; set; } = true;
     /// <summary>With <see cref="AnswerQuestions"/> on, also offer a field for a typed answer. A typed answer is free text
-    /// Claude Code acts on, like a reply (<see cref="ReplyOnStop"/>), so it stays off until you turn it on.</summary>
+    /// Claude Code acts on, like a reply (<see cref="ReplyOnStop"/>). On by default here (the owner's choice).</summary>
     [JsonConverter(typeof(OptInBoolJsonConverter))]
-    public bool TypedAnswers { get; set; }
+    public bool TypedAnswers { get; set; } = true;
     /// <summary>Show each Claude Code chat's title on the phone. The title is the name you gave the chat or the one
     /// Claude Code wrote, which it often draws from your first prompt, so it stays off until you turn it on.</summary>
     public bool ShareSessionTitles { get; set; }

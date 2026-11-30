@@ -67,12 +67,18 @@ public sealed class ClaudeQuestionAnswerTests : IDisposable
     private static JsonElement Decision(object? output) =>
         JsonSerializer.SerializeToElement(output).GetProperty("hookSpecificOutput").GetProperty("decision");
 
+    // this build's owner chose them on: answers, typed answers and replies from the tablet, unless turned off
     [Fact]
-    public void TheSwitchesAreOffByDefault()
+    public void TheSwitchesAreOnByDefaultAndAnExplicitOffWins()
     {
         var c = new ClaudeConfig();
-        Assert.False(c.AnswerQuestions);
-        Assert.False(c.TypedAnswers);
+        Assert.True(c.AnswerQuestions);
+        Assert.True(c.TypedAnswers);
+        Assert.True(c.ReplyOnStop);
+        var off = JsonSerializer.Deserialize<ClaudeConfig>("""{"answerQuestions":false,"typedAnswers":false,"replyOnStop":false}""", ConfigStore.ReadOpts)!;
+        Assert.False(off.AnswerQuestions);
+        Assert.False(off.TypedAnswers);
+        Assert.False(off.ReplyOnStop);
     }
 
     [Fact]
