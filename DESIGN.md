@@ -172,6 +172,9 @@ The sleeve: artwork printed duotone, greyscale multiplied over the record's ambi
 ### Usage Rings (Claude)
 Condensed black percentage in the centre, the ring in cobalt, turning amber when the limit is running out; a paper-ink tick marks the pace. The plan name sits in a reversed cobalt pill in credits capitals.
 
+### Claude card (permissions and questions)
+A full-panel flat sheet on Field at 6px, no glow ring. The tool or "Claude has a question" in the condensed display voice, in capitals; the command or question on Sleeve Black in the mono face. Allow is filled cobalt with Sleeve Black ink, Deny is vermilion text on Raised Field; a question's choices are Raised Field rows that fill cobalt when pressed. A high-risk request carries a small vermilion tag in credits capitals.
+
 ### Sessions
 Rows on Raised Field. A session waiting for you is the page's one reversed spot plate: cobalt ground with Sleeve Black text. Busy sessions show an amber dot, idle ones dim.
 

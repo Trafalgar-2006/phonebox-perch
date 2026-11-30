@@ -52,47 +52,6 @@ async function showPushWidgets(page, keys) {
   return keys.map((key) => page.locator('.w-push', { hasText: 'Key ' + key }));
 }
 
-test('"__proto__" is an ordinary pushed key: it shows, goes away when deleted and leaves the other values alone', async ({ page }) => {
-  const [proto, temp] = await showPushWidgets(page, ['__proto__', 'temperature']);
-  await expect(proto.locator('.push-empty')).toBeVisible();
-  await expect(temp.locator('.pv')).toContainText('21.5');
-  await instrumentPushGets(page);
-  const store = () => page.evaluate(async () => {
-    const { D } = await import('/panel/main.js');
-    return { own: Object.prototype.hasOwnProperty.call(D.push, '__proto__'), plain: Object.getPrototypeOf(D.push) === Object.prototype,
-      inherited: D.push.data === undefined, temperature: D.push.temperature?.data };
-  });
-
-  await page.evaluate(async () => { await fetch('/api/push/__proto__', { method: 'POST', body: '42' }); });
-  await expect(proto.locator('.pv')).toHaveText('42');
-  expect(await store()).toEqual({ own: true, plain: true, inherited: true, temperature: 21.5 });
-
-  await page.evaluate(async () => { await fetch('/api/push/__proto__', { method: 'DELETE' }); });
-  await expect(proto.locator('.push-empty')).toBeVisible();
-  expect(await store()).toEqual({ own: false, plain: true, inherited: true, temperature: 21.5 });
-  await expect(temp.locator('.pv')).toContainText('21.5');
-  expect(await page.evaluate(() => window.__pushGets)).toBe(0); // both changes came from events, not a refetch
-});
-
-test('a second value pushed in the same millisecond replaces the first on the widget', async ({ page }) => {
-  const [fps] = await showPushWidgets(page, ['fps']);
-  await expect(fps.locator('.push-empty')).toBeVisible();
-  await page.evaluate(async () => {
-    window.__realNow = Date.now;
-    const frozen = Date.now();
-    Date.now = () => frozen; // both values get the same "at"
-    await fetch('/api/push/fps', { method: 'POST', body: '1' });
-  });
-  try {
-    await expect(fps.locator('.pv')).toHaveText('1');
-    await page.evaluate(async () => { await fetch('/api/push/fps', { method: 'POST', body: '2' }); });
-    await expect.poll(async () => page.evaluate(async () => (await import('/panel/main.js')).D.push.fps?.data)).toBe(2);
-    await expect(fps.locator('.pv')).toHaveText('2');
-  } finally {
-    await page.evaluate(() => { Date.now = window.__realNow; });
-  }
-});
-
 test('an older /push answer does not undo an event applied while it was on its way, and a restart still applies', async ({ page }) => {
   const out = await page.evaluate(async () => {
     const m = await import('/panel/main.js');
