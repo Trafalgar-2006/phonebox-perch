@@ -4,42 +4,13 @@ using System.Text.Json;
 
 namespace PhoneBox.Agent;
 
-public sealed record HaListing(string Id, string Name, bool Switchable);
-
 /// <summary>
-/// Home Assistant over its REST API with a long-lived access token (Settings › General), for battery care's smart plug
-/// and the entity picker in Settings. The token never leaves this computer.
+/// Home Assistant over its REST API with a long-lived access token (Settings › General), for battery care's smart plug.
+/// The token never leaves this computer.
 /// </summary>
 public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log)
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
-
-    /// <summary>Every entity Home Assistant knows (id and name), for the entity picker in Settings. Local only: the phone never gets this.</summary>
-    public async Task<object> ListEntitiesAsync()
-    {
-        var ha = config.Get().HomeAssistant;
-        if (string.IsNullOrWhiteSpace(ha.Url) || string.IsNullOrWhiteSpace(ha.Token))
-            return new { configured = false, error = "Set up Home Assistant in Settings › General", entities = Array.Empty<object>() };
-        try
-        {
-            using var req = Request(HttpMethod.Get, "/api/states");
-            using var res = await Http.SendAsync(req);
-            if (!res.IsSuccessStatusCode) return new { configured = true, error = $"Home Assistant answered {(int)res.StatusCode} {res.ReasonPhrase}", entities = Array.Empty<object>() };
-            using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
-            var list = new List<HaListing>();
-            foreach (var e in doc.RootElement.EnumerateArray())
-            {
-                if (e.GetProperty("entity_id").GetString() is not { } id) continue;
-                string? name = e.TryGetProperty("attributes", out var a) && a.ValueKind == JsonValueKind.Object && a.TryGetProperty("friendly_name", out var f) && f.ValueKind == JsonValueKind.String ? f.GetString() : null;
-                list.Add(new HaListing(id, name ?? id, Switchable(id.Split('.')[0])));
-            }
-            return new { configured = true, error = (string?)null, entities = list.OrderBy(x => x.Id, StringComparer.Ordinal).ToList() };
-        }
-        catch (Exception ex) { return new { configured = true, error = ex is TaskCanceledException ? "Home Assistant did not answer" : ex.Message, entities = Array.Empty<object>() }; }
-    }
-
-    private static bool Switchable(string domain) => domain is "light" or "switch" or "fan" or "input_boolean" or "automation" or "siren" or "humidifier"
-        or "group" or "cover" or "media_player" or "scene" or "script" or "button" or "input_button" or "lock" or "vacuum";
 
     /// <summary>Turns an entity on or off (the charge guard's smart plug; set in the local-only settings).</summary>
     public async Task<string?> SwitchAsync(string id, bool on) =>

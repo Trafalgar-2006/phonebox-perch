@@ -21,7 +21,7 @@ class PerchDream : DreamService() {
         // the dream's own window is showing, so Android lets it start an activity. It then ends as a wake-up, not a
         // plain finish(): a dream that only finishes leaves the device past its timeout, and Android puts it to sleep
         // before the panel's keep-the-screen-on hold takes over (measured on the tablet)
-        startActivity(Intent(this, MainActivity::class.java)
+        startActivity(Intent(this, MainActivity::class.java).putExtra("standby", true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         wakeUp()
     }

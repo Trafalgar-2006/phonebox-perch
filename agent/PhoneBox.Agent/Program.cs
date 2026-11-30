@@ -624,7 +624,6 @@ app.MapPost("/api/feeds/open", (string? id, FeedMonitor feeds) =>
 app.MapGet("/api/network/adapters", (ConfigStore cfg) => Results.Json(SystemMonitor.Adapters(cfg.Get().Ping.Adapters)));
 
 // Settings › Battery care › Home Assistant switch: the picker's list (local only, not on the Wi-Fi allow-list)
-app.MapGet("/api/ha/entities", async (HomeAssistant ha) => Results.Json(await ha.ListEntitiesAsync()));
 // Settings › General › Home Assistant › Test (local only)
 app.MapPost("/api/ha/test", async (HomeAssistantConfig body) =>
     Results.Json(new { result = await HomeAssistant.TestAsync(body.Url ?? "", body.Token ?? "") }));

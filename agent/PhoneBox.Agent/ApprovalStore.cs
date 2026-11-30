@@ -10,19 +10,13 @@ namespace PhoneBox.Agent;
 /// <param name="Kind">"permission" (Allow / Deny) or "question" (an agent question; OpenCode's can be answered on the phone).</param>
 /// <param name="Options">For a question: the answers to pick from, in order.</param>
 /// <param name="Custom">For a question: a typed answer is accepted too (OpenCode's "custom" field flag).</param>
-/// <param name="Always">Offer an Allow always button: true for OpenCode's permission prompts (OpenCode saves the pattern).</param>
-/// <param name="AlwaysNotBefore">Earliest moment Allow always may be taken: the countdown, checked here too — the
-/// phone's own countdown is a guard rail, not the security check.</param>
-/// <param name="AlwaysPattern">What Allow always would save for the project (OpenCode's proposed pattern), shown on
-/// the card so the user can see what they would allow from then on.</param>
 /// <param name="HighRisk">The agent judged this request a high-risk write (see ClaudeHook.IsHighRisk);
 /// the phone asks for a second tap before allowing such a card.</param>
 /// <param name="Reply">A question that is a reply to a finished Claude Code turn (Reply from the phone): besides the
 /// typed answer it takes "skip" (Done), which ends the turn at once, and the phone does not point to the terminal.</param>
 public sealed record Approval(string Id, string Source, string Session, string Project, string Cwd, string Tool, string Detail,
     string? Description, long CreatedAt, long ExpiresAt, string Kind = "permission",
-    ApprovalOption[]? Options = null, bool Custom = false, bool Always = false,
-    long AlwaysNotBefore = 0, string? AlwaysPattern = null, bool HighRisk = false, bool Reply = false);
+    ApprovalOption[]? Options = null, bool Custom = false, bool HighRisk = false, bool Reply = false);
 
 /// <summary>One answer an agent question can be answered with.</summary>
 public sealed record ApprovalOption(string Value, string Label, string? Description);
@@ -106,8 +100,7 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
         var now = _clock.GetUtcNow().ToUnixTimeMilliseconds();
         if (a.ExpiresAt <= now) return false;
         // An answer is tied to the card it answers — the phone's countdown is a guard rail, not the security check.
-        // A permission card takes allow / deny, and "always" only when the card offers it (OpenCode saves the
-        // pattern) and not before the countdown. A question card takes an answer: one of the card's choices, or a
+        // A permission card takes allow / deny. A question card takes an answer: one of the card's choices, or a
         // typed answer when the card allows one. "skip" ("Got it") ends a question the phone cannot answer, without
         // a decision; on a reply card it is Done, handled first. Anything else is not this card's answer and is refused.
         string? result;
@@ -138,7 +131,6 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log)
             result = decision switch
             {
                 "allow" or "deny" => decision,
-                "always" when a.Always && now >= a.AlwaysNotBefore => "always",
                 _ => null,
             };
         }

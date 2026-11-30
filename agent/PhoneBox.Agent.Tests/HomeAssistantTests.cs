@@ -77,26 +77,6 @@ public sealed class HomeAssistantTests : IDisposable
     private static JsonElement Json(object o) => JsonSerializer.SerializeToElement(o, new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
     [Fact]
-    public async Task TheEntityPickerListsEverythingHomeAssistantKnows()
-    {
-        var ha = Client(control: false);
-        var r = Json(await ha.ListEntitiesAsync());
-        var all = r.GetProperty("entities").EnumerateArray().ToList();
-        Assert.Equal(["light.desk", "lock.door", "sensor.temp", "switch.secret"], all.Select(e => e.GetProperty("id").GetString()).ToList());
-        Assert.True(all[0].GetProperty("switchable").GetBoolean());
-        Assert.False(all[2].GetProperty("switchable").GetBoolean());
-        Assert.Equal("Desk lamp", all[0].GetProperty("name").GetString());
-    }
-
-    [Fact]
-    public async Task TheEntityPickerNeedsAConfiguredHomeAssistant()
-    {
-        File.WriteAllText(_configPath, "{}");
-        var ha = new HomeAssistant(new ConfigStore(_configPath), NullLogger<HomeAssistant>.Instance);
-        Assert.False(Json(await ha.ListEntitiesAsync()).GetProperty("configured").GetBoolean());
-    }
-
-    [Fact]
     public async Task TestReportsABadToken()
     {
         Assert.Equal("Connected", await HomeAssistant.TestAsync(_url, "secret"));

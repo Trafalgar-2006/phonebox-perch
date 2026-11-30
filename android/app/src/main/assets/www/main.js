@@ -80,7 +80,6 @@ export const DEFAULT_CFG = {
   weather: { city: 'Tallinn', lat: 59.437, lon: 24.745, unit: 'celsius', model: '' },
   night: { enabled: true, start: '00:30', end: '07:30', brightness: 0.02 },
   display: { showSeconds: true, idleReturnSec: 90, vibrate: true, finishToast: true, finishSound: false, approvalSound: false, finishSoundVolume: 70, volumeKeys: true, nightWhenUnreachable: false, unreachableNightDelayMin: 5, pageBar: 'dots', pageBarSide: 'bottom' },
-  opencode: { alwaysCountdownSec: 10 },
   pages: FALLBACK_PAGES,
   shortcuts: [],
 };
@@ -1089,7 +1088,7 @@ export const mediaHtml = () => `
     <span data-i18n="panel.offlineHelp">${t('panel.offlineHelp')}</span></div>`;
 
 // ---------------------------------------------------------------- quotas
-export const Q_STYLE = { antigravity: { color: '#38bdf8', logo: '✦' }, claude: { color: '#d97757', logo: '✳' }, codex: { color: '#e5e7eb', logo: '◎' }, cursor: { color: '#67e8f9', logo: '◆' }, grok: { color: '#f8fafc', logo: '✶' } };
+export const Q_STYLE = { claude: { color: '#d97757', logo: '✳' } };
 
 export function fmtReset(ts) {
   if (!ts) return '';
@@ -1438,7 +1437,7 @@ let detailExpanded = false;
 export function renderApproval() {
   const a = approvals[0];
   const box = $('approval');
-  if (!a) { box.hidden = true; approvalShown = null; detailExpanded = false; stopAlwaysCountdown(); return; }
+  if (!a) { box.hidden = true; approvalShown = null; detailExpanded = false; return; }
   if (approvalShown !== a.id) {
     approvalShown = a.id;
     // a high-risk card opens with the full command on screen: the
@@ -1454,13 +1453,9 @@ export function renderApproval() {
     buzz('0,120,80,120,80,240');
     // A prompt whose answer is still in flight comes back locked: it can be shown again while its own post runs.
     // The Send button and the typed draft belong to the previous question: this one starts clean.
-    $('apAllow').disabled = $('apDeny').disabled = $('apAlways').disabled = $('apSkip').disabled = $('apCustomSend').disabled = submitting.has(a.id);
+    $('apAllow').disabled = $('apDeny').disabled = $('apSkip').disabled = $('apCustomSend').disabled = submitting.has(a.id);
     $('apCustomText').value = '';
     renderChoices(a);
-    // Allow always saves a pattern for the whole project: give the thumb ten seconds (as configured) before it can
-    // be pressed by accident.
-    const countdown = Math.max(0, Math.min(60, cfg.opencode?.alwaysCountdownSec ?? 10));
-    if (countdown > 0 && a.kind !== 'question' && a.always) startAlwaysCountdown(countdown); else stopAlwaysCountdown();
   }
   // A question that carries its answers (OpenCode's, or Claude Code's with "Answer Claude Code's questions on the phone"
   // on) lets the phone send the pick — or a typed answer when allowed. Any other question is answered at the PC; the phone
@@ -1477,18 +1472,14 @@ export function renderApproval() {
   // the key too, so a language change while the card is up keeps the right label
   $('apSkip').dataset.i18n = reply ? 'panel.done' : 'panel.gotIt';
   $('apSkip').textContent = t($('apSkip').dataset.i18n);
-  // "Always allow" comes with OpenCode prompts (OpenCode saves the pattern for the project); the other agents have no
-  // such answer and keep their two buttons. Three buttons are tighter: the countdown steps aside while the third shows.
-  $('apAlways').hidden = asking || !a.always;
-  box.classList.toggle('with-always', !asking && !!a.always);
   box.classList.toggle('with-choices', options.length > 0 || (asking && !!a.custom));
   $('apChoices').hidden = options.length === 0;
   $('apCustom').hidden = !(asking && a.custom);
   if (asking && a.custom) $('apCustomText').placeholder = t('panel.answerCustom');
   const source = a.source || 'AI agent';
-  const sourceKind = /opencode/i.test(source) ? 'opencode' : /codex/i.test(source) ? 'codex' : /claude/i.test(source) ? 'claude' : 'agent';
+  const sourceKind = /claude/i.test(source) ? 'claude' : 'agent';
   // the card wears the agent's own glyph: OpenCode's diamond (as on the sessions widget), Codex's circle, Claude's asterisk
-  $('apLogo').textContent = sourceKind === 'opencode' ? '◈' : sourceKind === 'codex' ? '◎' : sourceKind === 'claude' ? '✳' : '◆';
+  $('apLogo').textContent = sourceKind === 'claude' ? '✳' : '◆';
   $('apLogo').className = `ap-logo ${sourceKind}`;
   $('apSource').textContent = source;
   $('apProject').textContent = a.project || a.session || '';
@@ -1517,10 +1508,6 @@ export function renderApproval() {
   const toggle = $('apDetailToggle');
   toggle.hidden = !longDetail;
   if (!toggle.hidden) toggle.textContent = detailExpanded ? t('panel.showLess') : t('panel.showMore');
-  // what Allow always would save for the project, so the card says what it agrees to from then on
-  const pattern = !asking && a.always && a.alwaysPattern ? t('panel.alwaysSaves', { pattern: a.alwaysPattern }) : '';
-  $('apPattern').textContent = pattern;
-  $('apPattern').hidden = !pattern;
   box.hidden = false;
   tickApproval();
 }
@@ -1544,35 +1531,6 @@ function renderChoices(a) {
   }));
 }
 
-// Allow always arms after the configured seconds (Settings › General › OpenCode prompts); the seconds show on the
-// button itself. A stale countdown never unlocks a newer card (or one whose answer is on its way): every step
-// re-checks which card is current.
-let alwaysCountdown = null;
-
-function startAlwaysCountdown(seconds) {
-  stopAlwaysCountdown();
-  const b = $('apAlways');
-  const id = approvalShown;
-  let left = seconds;
-  b.disabled = true;
-  b.textContent = `${t('panel.allowAlways')} · ${left}`;
-  alwaysCountdown = setInterval(() => {
-    left -= 1;
-    if (left > 0 && approvalShown === id) { b.textContent = `${t('panel.allowAlways')} · ${left}`; return; }
-    stopAlwaysCountdown();
-    // an expired card stays locked: the card's own countdown has locked the
-    // decisions, and this one must not re-enable its button after that
-    if (approvals[0] && approvals[0].expiresAt <= approvalNow()) return;
-    if (approvalShown === id && approvals[0] && approvals[0].id === id && !submitting.has(id)) {
-      b.disabled = false;
-      b.textContent = t('panel.allowAlways');
-    }
-  }, 1000);
-}
-
-function stopAlwaysCountdown() {
-  if (alwaysCountdown !== null) { clearInterval(alwaysCountdown); alwaysCountdown = null; }
-}
 
 export function tickApproval() {
   const a = approvals[0];
@@ -1615,7 +1573,7 @@ function lockedCard() {
 }
 
 function lockApprovalCard() {
-  $('apAllow').disabled = $('apDeny').disabled = $('apAlways').disabled = $('apSkip').disabled = $('apCustomSend').disabled = true;
+  $('apAllow').disabled = $('apDeny').disabled = $('apSkip').disabled = $('apCustomSend').disabled = true;
   document.querySelectorAll('#apChoices .ap-opt').forEach((b) => { b.disabled = true; });
 }
 
@@ -1630,7 +1588,7 @@ export async function decide(decision, value, label) {
   if (!a || submitting.has(a.id)) return;
   haptic();
   submitting.add(a.id);
-  $('apAllow').disabled = $('apDeny').disabled = $('apAlways').disabled = $('apSkip').disabled = $('apCustomSend').disabled = true;
+  $('apAllow').disabled = $('apDeny').disabled = $('apSkip').disabled = $('apCustomSend').disabled = true;
   document.querySelectorAll('#apChoices .ap-opt').forEach((b) => { b.disabled = true; });
   let accepted = false;
   try {
@@ -1640,7 +1598,7 @@ export async function decide(decision, value, label) {
     accepted = true;
     if (decision === 'skip') { if (!a.reply) toast(t('panel.questionWaiting'), 'warn'); }
     else if (decision === 'answer') toast(t('panel.answered', { answer: label || value || '' }), 'ok');
-    else toast(t(decision === 'allow' ? 'panel.allowedTool' : decision === 'always' ? 'panel.allowedAlways' : 'panel.deniedTool', { tool: a.tool }), decision === 'deny' ? 'err' : 'ok');
+    else toast(t(decision === 'allow' ? 'panel.allowedTool' : 'panel.deniedTool', { tool: a.tool }), decision === 'deny' ? 'err' : 'ok');
   } catch (_) { toast(t('panel.alreadyAnswered'), 'warn'); }
   finally { submitting.delete(a.id); }
   if (!accepted) {
@@ -1651,7 +1609,6 @@ export async function decide(decision, value, label) {
     // answer go out for a prompt whose own post is still running. Allow always stays locked while its own
     // countdown for this card is still running — a failed post does not arm it early.
     if (approvals[0] && approvals[0].id === a.id) {
-      const stillCounting = approvalShown === a.id && alwaysCountdown !== null;
       clearConfirmAllow();
       // an expired card stays dark: the agent refuses its answers, so
       // a failed post must not light the buttons back up. It still
@@ -1668,7 +1625,6 @@ export async function decide(decision, value, label) {
       }
       $('apAllow').disabled = $('apDeny').disabled = $('apSkip').disabled = $('apCustomSend').disabled = false;
       $('apAllow').textContent = t('panel.allow');
-      $('apAlways').disabled = stillCounting;
       document.querySelectorAll('#apChoices .ap-opt').forEach((b) => { b.disabled = false; });
     }
     return;
@@ -1687,8 +1643,7 @@ export async function decide(decision, value, label) {
 // A high-risk write (judged by the agent, the card only carries the flag) does
 // not allow on the first tap: the tapped button becomes a "tap again to
 // confirm" for a few seconds, and only a second tap on it sends the answer.
-// The gate covers Allow and Always alike — a permanent rule deserves the same
-// second look. Deny is never held back. The arm resets with every new card.
+// Deny is never held back. The arm resets with every new card.
 let confirmAllow = null; // the id of the button that is armed, or null
 
 function armConfirmAllow(btnId) {
@@ -1709,11 +1664,9 @@ let confirmAllowTimer = null;
 
 function clearConfirmAllow() {
   if (confirmAllowTimer !== null) { clearInterval(confirmAllowTimer); confirmAllowTimer = null; }
-  // the plain label goes back on the armed button: the buttons are shared
-  // between cards, and renderApproval only relabels Allow, so an armed
-  // Always must not carry its "tap again" text over to the next card
+  // the plain label goes back on the armed button, which the next card reuses
   if (confirmAllow !== null)
-    $(confirmAllow).textContent = t(confirmAllow === 'apAlways' ? 'panel.allowAlways' : 'panel.allow');
+    $(confirmAllow).textContent = t('panel.allow');
   confirmAllow = null;
 }
 
@@ -1745,7 +1698,6 @@ function confirmGate(btnId, decision) {
 }
 
 $('apAllow').addEventListener('click', () => confirmGate('apAllow', 'allow'));
-$('apAlways').addEventListener('click', () => confirmGate('apAlways', 'always'));
 $('apDeny').addEventListener('click', () => decide('deny'));
 $('apSkip').addEventListener('click', () => decide('skip'));
 // Expanding the detail only re-renders with what the card already carries.
@@ -1775,7 +1727,7 @@ export function handleEvent(e) {
 }
 
 export const WIDGET_ICONS = { camera: '📹', dictate: '🎙️', spectrum: '📶', 'app-console': '🎛️', discord: '💬', 'discord-bar': '🔊', steam: '👥', 'steam-activity': '🔔', rules: '⚡', chargecare: '🔋', nextup: '⏭️', moon: '🌙', wordclock: '🔤', clock: '🕒', weather: '⛅', forecast: '🌦️', media: '🎵', lyrics: '🎤', stat: '📈', gauge: '⏲️', chart: '📊', meters: '💾', gpu: '🎮', quotas: '✳️', sessions: '🤖',
-  github: '🐙', processes: '⚙️', shortcuts: '🎛️', button: '🔘', worldclock: '🌍', calendar: '📅', pomodoro: '🍅', focushistory: '📈', countdown: '⏳', note: '📝', command: '💻',
+  github: '🐙', processes: '⚙️', shortcuts: '🎛️', button: '🔘', standby: '🌙', worldclock: '🌍', calendar: '📅', pomodoro: '🍅', focushistory: '📈', countdown: '⏳', note: '📝', command: '💻',
   push: '📡', inbox: '📬', label: '🔤', analog: '🕰️', progress: '📆', stopwatch: '⏱️', timer: '⏲️', counter: '🔢', breathe: '🫁', quote: '💬',
   checklist: '✅', battery: '🔋', topprocs: '🔥', quotaring: '🎯', volume: '🔊', sun: '🌅', air: '🍃', hackernews: '📰', hadash: '🏡', feeds: '🗞️', photos: '🖼️', exchange: '💱', crypto: '🪙', image: '🖼️', pcswitch: '🖥️', pagebuttons: '🧭', 'plex-queue': '🎛️', 'plex-playlists': '🎶' };
 
@@ -2953,6 +2905,8 @@ export function setAod(on) {
   } else if (nightOn) wakeFromNight();
   renderAodBtn();
 }
+
+window.setStandby = () => setAod(true);
 
 /** A timer or Pomodoro going off under AOD lights the screen for a minute, like a permission prompt; then AOD comes back.
  *  One that goes off while the screen is already lit gets its full minute too, and a longer wake is never cut short. */

@@ -133,8 +133,7 @@ public static class ClaudeHook
             hookSpecificOutput = new
             {
                 hookEventName = "PermissionRequest",
-                // "always" (Allow always) has no Claude Code equivalent and allows once like "allow"
-                decision = decision is "allow" or "always"
+                decision = decision is "allow"
                     ? (object)new { behavior = "allow" }
                     : new { behavior = "deny", message = "Denied from the Perch panel." },
             },
@@ -156,7 +155,7 @@ public static class ClaudeHook
 
     /// <summary>
     /// Shows one permission request (in the Claude Code PermissionRequest shape: tool_name, tool_input, cwd,
-    /// session_id) on the phone and waits for it: "allow", "always" or "deny", or null when there is no answer (no
+    /// session_id) on the phone and waits for it: "allow" or "deny", or null when there is no answer (no
     /// phone, timed out, or an answer the agent has no use for). Each hook turns that into its own output, and checks
     /// its own on/off switch before calling this and may override the shared time to answer.
     /// </summary>
@@ -166,7 +165,7 @@ public static class ClaudeHook
         if (Card(input, cfg, sessions, source, sessionPrefix, allowQuestions, timeoutSec) is not { } a) return null;
         var decision = await approvals.AskAsync(a, aborted);
         // "skip" and an OpenCode-style typed answer ("answer") have no hook equivalent: no decision here
-        return decision is "allow" or "always" or "deny" ? decision : null;
+        return decision is "allow" or "deny" ? decision : null;
     }
 
     /// <summary>

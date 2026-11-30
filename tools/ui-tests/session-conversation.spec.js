@@ -58,13 +58,6 @@ test('with the setting off the dialog says so and shows no text', async ({ page 
   await expect(dialog.locator('.conv-msg, .conv-step')).toHaveCount(0);
 });
 
-test('Codex sessions have no conversation section', async ({ page }) => {
-  await open(page, [session({ id: 'codex:t1', tool: 'codex' })]);
-  await page.locator('button.sess').click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.locator('.session-conv')).toHaveCount(0);
-});
-
 test('a slow earlier answer does not replace a newer one, and closing stops the refresh', async ({ page }) => {
   await open(page, [session()]);
   await page.evaluate(() => {

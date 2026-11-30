@@ -126,6 +126,12 @@ class MainActivity : Activity(), SensorEventListener {
     @Volatile private var standbyFromAgent = false  // have we read display.standby from the agent yet?
     @Volatile private var standbyLostSince = 0L     // elapsedRealtime of the first absence; 0 while alive
     @Volatile private var standbyDestroyed = false  // onDestroy ran: late callbacks must not reschedule or probe
+    /** PerchDream (the charger screensaver) opened the panel: show standby once the page can take it. */
+    private var standbyAsked = false
+    private fun askStandby(i: Intent? = null) {
+        if (i?.getBooleanExtra("standby", false) == true) { i.removeExtra("standby"); standbyAsked = true }
+        if (standbyAsked && hasWeb) web.evaluateJavascript("window.setStandby ? (setStandby(), 1) : 0") { if (it == "1") standbyAsked = false }
+    }
     @Volatile private var standbyAgentWakeAt = 0L   // elapsedRealtime of the last panel start the agent marked as its standby wake; 0 = none
     private val standbyAgentWakeWindowMs = 15_000L  // how long such a mark lets this app dismiss the keyguard
     private val standbyHealthPollMs = 2_000L        // while the computer answers
@@ -490,7 +496,7 @@ class MainActivity : Activity(), SensorEventListener {
             // never runs in iframes), and only when it shows the panel. Bridge calls before it arrives get nothing.
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) = giveKey(view, url)
             override fun onPageFinished(view: WebView, url: String?) {
-                if (storageMove != 0) moveStorageStep(view, url) else giveKey(view, url)
+                if (storageMove != 0) moveStorageStep(view, url) else { giveKey(view, url); askStandby() }
             }
         }
         if (documentStartKey)
@@ -503,6 +509,7 @@ class MainActivity : Activity(), SensorEventListener {
         hideSystemUi()
         if (savedInstanceState == null) standbyNoteAgentWake(intent)   // not again after a configuration change
         handlePairingLink(intent)
+        askStandby(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -510,6 +517,7 @@ class MainActivity : Activity(), SensorEventListener {
         setIntent(intent)
         standbyNoteAgentWake(intent)
         handlePairingLink(intent)
+        askStandby(intent)
     }
 
     /** A pairing link from the computer's QR code (Settings › Wi-Fi › Pair a phone over Wi-Fi): ask, then pair. */
@@ -769,6 +777,7 @@ class MainActivity : Activity(), SensorEventListener {
         standbyDismissKeyguard()
         web.onResume()
         web.evaluateJavascript("window.onAppPause && window.onAppPause(false)", null) // the panel catches up at once
+        askStandby()
         link.searchesAutomatically = true // the automatic Wi-Fi search runs from here only, while the panel is on screen
         stream.start()
         // the phone's own music for the Now playing widget: told about every change while the panel is on screen, and

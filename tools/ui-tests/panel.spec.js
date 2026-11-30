@@ -381,7 +381,7 @@ test('a Claude Code permission prompt can be answered', async ({ page }) => {
   await expect(prompt).toBeHidden();
 });
 
-test('a high-risk prompt needs a second tap on Allow, and Always asks twice too', async ({ page }) => {
+test('a high-risk prompt needs a second tap on Allow', async ({ page }) => {
   await page.goto('/panel/');
   await expect(page.locator('.w').first()).toBeVisible();
   const prompt = page.locator('#approval');
@@ -398,35 +398,6 @@ test('a high-risk prompt needs a second tap on Allow, and Always asks twice too'
   await page.waitForTimeout(500);
   await allow.click();
   await expect(prompt).toBeHidden(); // the second tap answers
-  // Always: the same gate, on the button the user tapped
-  await page.evaluate(() => window.PhoneBoxDemo.ask({
-    tool: 'Write a file', detail: 'src/config/quota.json\n\n{ "weeklyCap": 10_000 }',
-    description: 'Rewrite the quota config', project: 'docs-site', highRisk: true, always: true }));
-  await expect(prompt).toBeVisible();
-  const always = prompt.locator('#apAlways');
-  // Always allow arms after the demo's configured 10 s countdown
-  await expect(always).toHaveText('Always allow', { timeout: 15_000 });
-  await always.click();
-  await expect(prompt).toBeVisible();
-  await expect(always).toContainText('Tap again to confirm');
-  await page.waitForTimeout(500);
-  await always.click();
-  await expect(prompt).toBeHidden();
-});
-
-test('a Codex permission prompt shows the Codex mark, project and working directory', async ({ page }) => {
-  await page.goto('/panel/');
-  await expect(page.locator('.w').first()).toBeVisible();
-  await page.evaluate(() => window.PhoneBoxDemo.ask({ source: 'Codex', project: 'phonebox', cwd: '/Users/me/Desktop/applications/phonebox',
-    tool: 'Run a command', detail: 'npm test', description: 'Run the test suite' }));
-  const prompt = page.locator('#approval');
-  await expect(prompt).toBeVisible();
-  await expect(page.locator('#apLogo')).toHaveText('◎');
-  await expect(page.locator('#apSource')).toHaveText('Codex');
-  await expect(page.locator('#apProject')).toHaveText('phonebox');
-  await expect(page.locator('#apCwd')).toHaveText('/Users/me/Desktop/applications/phonebox');
-  await prompt.getByRole('button', { name: 'Deny' }).click();
-  await expect(prompt).toBeHidden();
 });
 
 test('the page dots and the Allow / Deny buttons can sit at the top (#181)', async ({ page }) => {

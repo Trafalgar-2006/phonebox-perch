@@ -71,7 +71,7 @@ input, textarea { caret-color: var(--accent, #3a86f8); }
 .dot.off { background: var(--err); }
 
 /* display voice: condensed black, set tight */
-.w:not(.has-widget-font) :is(.clock, .t-val b, .g-val, .q-pct, .wx-temp, .fc-v, .q-ov-val, .gd-big), #nClock {
+.w:not(.has-widget-font) :is(.clock, .t-val b, .g-val, .q-pct, .wx-temp, .fc-v, .q-ov-val, #nClock {
   font-family: var(--display); font-stretch: 70%; font-weight: 800; letter-spacing: -0.02em;
 }
 
@@ -226,7 +226,6 @@ input, textarea { caret-color: var(--accent, #3a86f8); }
   background: var(--card-hi); border: 0; border-radius: 3px;
   text-transform: uppercase; letter-spacing: .14em; font-size: 11px; font-weight: 650; padding: 6px 14px;
 }
-
 
 /* ---- the Claude card (permissions and questions): a flat sheet; the answer is the only spot ink ---- */
 .ap-card { border-radius: var(--r); background: var(--card); border: 0; box-shadow: none; }
