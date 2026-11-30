@@ -111,6 +111,7 @@ AddMonitor<CalendarMonitor>(builder.Services);
 AddMonitor<WeatherFollow>(builder.Services);
 AddMonitor<ObsMonitor>(builder.Services);
 AddMonitor<DiscordMonitor>(builder.Services);
+AddMonitor<SlackMonitor>(builder.Services);
 AddMonitor<BatteryMonitor>(builder.Services);
 AddMonitor<RuleEngine>(builder.Services);
 AddMonitor<ChargeGuard>(builder.Services);
@@ -398,11 +399,9 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
         && req.Headers["Sec-Fetch-Site"] == "same-origin"
         && req.Headers["Sec-Fetch-Mode"] == "cors"
         && req.Headers["Sec-Fetch-Dest"] == "empty";
-    if (req.HttpContext.Connection.LocalPort == Port && !desktopSettingsFetch)
-    {
-        var publicConfig = JsonSerializer.SerializeToNode(config, ConfigStore.WriteOpts)?.AsObject();
-        json = publicConfig?.ToJsonString(ConfigStore.WriteOpts) ?? json;
-    }
+    var publicConfig = JsonSerializer.SerializeToNode(config, ConfigStore.WriteOpts)!.AsObject();
+    SlackConfig.Redact(publicConfig); // the Slack token: "tokenSet" instead
+    json = publicConfig.ToJsonString(ConfigStore.WriteOpts);
     res.Headers["X-Config-Version"] = cfg.Version.ToString();
     return Results.Text(json, "application/json; charset=utf-8");
 });
@@ -420,6 +419,9 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     AgentConfig? proposed = null;
     try { proposed = JsonSerializer.Deserialize<AgentConfig>(body, ConfigStore.ReadOpts); }
     catch (JsonException) { }
+    // the Slack token is write-only: a save that leaves it out keeps the stored one
+    if (SlackConfig.KeepToken(proposed, cfg.Get().Slack))
+        body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
     string? err;
     long savedVersion;
     lock (IconCommit) err = cfg.Save(body, expected, out savedVersion);
@@ -715,6 +717,21 @@ app.MapGet("/api/discord/img", async (string kind, string id, string hash, Disco
         ? Results.File(img.Data, img.Type, lastModified: null, entityTag: null, enableRangeProcessing: false) : Results.NotFound());
 app.MapPost("/api/discord/{action}", async (string action, string? channel, DiscordMonitor dc) =>
     await dc.ActAsync(action, channel) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+
+// Slack unread mentions and direct messages: the cached snapshot only (a phone request never calls Slack). The token
+// stays on the computer; the message text goes out only while an enabled Slack widget has "Show message text" on.
+app.MapGet("/api/slack", (SlackMonitor slack, ConfigStore cfg, HttpResponse res) =>
+{
+    res.Headers.CacheControl = "no-store";
+    var current = cfg.Get();
+    return Results.Json(new { enabled = current.Slack.Enabled, snapshot = slack.Snapshot(SlackMonitor.TextWanted(current)) });
+});
+// The token's scopes outside the manifest, for the settings page's warning: not allowed over the LAN, so never on the phone.
+app.MapGet("/api/slack/scopes", (SlackMonitor slack, HttpResponse res) =>
+{
+    res.Headers.CacheControl = "no-store";
+    return Results.Json(new { extraScopes = slack.ExtraScopes() });
+});
 
 // Settings › Rules › Test: runs a rule's action once (the rule may be unsaved).
 app.MapPost("/api/rules/test", (RuleConfig rule, RuleEngine rules) =>

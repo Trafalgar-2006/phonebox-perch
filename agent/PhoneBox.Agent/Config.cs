@@ -53,6 +53,8 @@ public sealed class AgentConfig
     public DiscordConfig Discord { get; set; } = new();
     /// <summary>App console widget: key and dial bindings per app (the phone gets labels and ids, not the keys to press).</summary>
     public ConsoleConfig Console { get; set; } = new();
+    /// <summary>Slack unread mentions and direct messages (the user token is write-only and stays on this computer).</summary>
+    public SlackConfig Slack { get; set; } = new();
     /// <summary>The phone's microphone, played into a virtual audio cable (Windows; off by default).</summary>
     public PhoneMicConfig PhoneMic { get; set; } = new();
 
@@ -573,6 +575,30 @@ public sealed class DiscordConfig
     public bool Chat { get; set; }
 }
 
+public sealed class SlackConfig
+{
+    public bool Enabled { get; set; }
+    /// <summary>A user token (xoxp-) from the user's own Slack app. Settings may write it but never read it.</summary>
+    public string? Token { get; set; }
+
+    /// <summary>The settings page's copy: "tokenSet" instead of the token, as for the MQTT password.</summary>
+    internal static void Redact(System.Text.Json.Nodes.JsonObject config)
+    {
+        if (config["slack"] is not System.Text.Json.Nodes.JsonObject slack) return;
+        var set = slack["token"] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<string>(out var t) && t.Length > 0;
+        slack.Remove("token");
+        slack["tokenSet"] = set;
+    }
+
+    /// <summary>A save without a token (the page never had it) keeps the stored one; "" clears it.</summary>
+    internal static bool KeepToken(AgentConfig? proposed, SlackConfig stored)
+    {
+        if (proposed?.Slack is not { Token: null } slack || stored.Token is null) return false;
+        slack.Token = stored.Token;
+        return true;
+    }
+}
+
 public sealed class HomeAssistantConfig
 {
     public string? Url { get; set; }
@@ -971,6 +997,8 @@ public sealed partial class ConfigStore(string path)
         c.Discord.ClientId = string.IsNullOrWhiteSpace(c.Discord.ClientId) ? null : c.Discord.ClientId.Trim();
         c.Discord.ClientSecret = string.IsNullOrWhiteSpace(c.Discord.ClientSecret) ? null : c.Discord.ClientSecret.Trim();
 
+        c.Slack ??= new();
+        c.Slack.Token = string.IsNullOrWhiteSpace(c.Slack.Token) ? null : c.Slack.Token.Trim();
         if (string.IsNullOrWhiteSpace(c.Obs.Url)) c.Obs.Url = "ws://127.0.0.1:4455";
         c.HomeAssistant ??= new();
         c.HomeAssistant.Url = string.IsNullOrWhiteSpace(c.HomeAssistant.Url) ? null : c.HomeAssistant.Url.Trim().TrimEnd('/');
