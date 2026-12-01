@@ -436,6 +436,24 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     return Results.Ok(new { version = savedVersion.ToString(CultureInfo.InvariantCulture) });
 });
 
+// The tablet's Settings sheet (PanelSettings): the page order, the shown pages and a few display switches, all in the
+// query string like the Note edit (the Android proxy forwards no request body).
+app.MapPost("/api/panel/settings", (HttpRequest req, ConfigStore cfg) =>
+{
+    var q = req.Query;
+    long? expected = long.TryParse(q["version"], out var v) ? v : null;
+    var switches = PanelSettings.Switches.Where(q.ContainsKey).ToDictionary(k => k, k => q[k] == "1");
+    string? Opt(string key) => q.ContainsKey(key) ? q[key].ToString() : null;
+    PanelSettings.Result r;
+    lock (IconCommit) r = PanelSettings.Apply(cfg, Opt("order"), Opt("hidden"), switches, expected);
+    return r.Status switch
+    {
+        200 => Results.Ok(new { version = r.Version }),
+        409 => Results.Json(new { error = r.Error }, statusCode: StatusCodes.Status409Conflict),
+        _ => Results.BadRequest(new { error = r.Error }),
+    };
+});
+
 // Narrow write path for the phone: only the text of a Note widget may be changed.
 // The text travels in the query string: the Android proxy forwards no request body.
 app.MapPost("/api/widget/{pageId}/{widgetId}/note", (string pageId, string widgetId, string? text, string? version, ConfigStore cfg) =>

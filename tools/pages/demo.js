@@ -688,6 +688,27 @@
       store.set('pb-demo-version', cfgVersion() + 1);
       return json({ version: cfgVersion() });
     }
+    // the tablet Settings sheet (PanelSettings on the agent): page order, shown pages, four display switches
+    if (path === '/api/panel/settings' && method === 'POST') {
+      const c = await config();
+      const pages = c.pages || [];
+      if (q.has('order')) {
+        const ids = q.get('order').split(',').filter(Boolean);
+        if (ids.length !== pages.length || new Set(ids).size !== ids.length || ids.some((id) => !pages.some((p) => p.id === id))) return json({ error: 'the order must list every page once' }, 400);
+        c.pages = ids.map((id) => pages.find((p) => p.id === id));
+      }
+      if (q.has('hidden')) {
+        const hide = new Set(q.get('hidden').split(',').filter(Boolean));
+        if (c.pages.every((p) => hide.has(p.id))) return json({ error: 'at least one page must show' }, 400);
+        for (const p of c.pages) p.enabled = !hide.has(p.id);
+      }
+      c.display = { ...(c.display || {}) };
+      for (const k of ['showSeconds', 'vibrate', 'idleToPanel']) if (q.has(k)) c.display[k] = q.get(k) === '1';
+      if (q.has('hour12')) c.display.hour12 = q.get('hour12') === '1' ? 'true' : 'false';
+      store.set('pb-demo-config', c);
+      store.set('pb-demo-version', cfgVersion() + 1);
+      return json({ version: cfgVersion() });
+    }
     if (path.startsWith('/api/widget/') && path.endsWith('/discord-favorite') && method === 'POST') {
       const parts = path.split('/');
       const c = await config();

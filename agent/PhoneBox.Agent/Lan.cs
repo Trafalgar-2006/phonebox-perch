@@ -156,6 +156,8 @@ public static class Lan
         || path == "/api/focus"
         // the Slack widget: the cached unread snapshot only (/api/slack/scopes, for the settings page, stays local)
         || path == "/api/slack"
+        // the tablet Settings sheet: page order, shown pages and four display switches (PanelSettings), nothing else
+        || path == "/api/panel/settings"
         || path.StartsWithSegments("/api/widget") || path.StartsWithSegments("/api/calendar") || path.StartsWithSegments("/api/feeds") || path.StartsWithSegments("/api/photos") || path == "/api/spectrum" || path.StartsWithSegments("/api/obs") || path.StartsWithSegments("/api/discord") || path.StartsWithSegments("/api/approvals") || path.StartsWithSegments("/api/rules/pause") || path.StartsWithSegments("/api/phone/battery") || path.StartsWithSegments("/api/stream") || path.StartsWithSegments("/api/trackpad") || path == "/api/pair/claim" || path == "/api/wake/macs" || path == "/api/bridge/clipboard" || path == "/api/bridge/stream" || path == "/api/bridge/notification" || IsWebhook(path);
 
     /// <summary>
