@@ -178,7 +178,8 @@ input, textarea { caret-color: var(--accent, #ee2b2b); }
 
 /* ---- night screen and Standby: a red dot-matrix clock on black, dim enough for a dark room ---- */
 #night { color: #c0241d; background: #000; }
-#nClock { font-size: 46vh; font-weight: 900; font-stretch: 88%; letter-spacing: .01em; mask: var(--dotm); -webkit-mask: var(--dotm); }
+#nClock { font-size: min(46vh, 24vw); font-weight: 900; font-stretch: 88%; letter-spacing: .01em; white-space: nowrap; mask: var(--dotm); -webkit-mask: var(--dotm); }
+#nClock .n-ap { font-size: .26em; letter-spacing: .06em; margin-left: .14em; text-transform: uppercase; }
 #nDate { font-family: "Archivo", sans-serif; text-transform: uppercase; letter-spacing: .22em; font-size: 15px; font-weight: 650; color: #7d1a15; }
 #nWx { color: #7d1a15; letter-spacing: .08em; }
 

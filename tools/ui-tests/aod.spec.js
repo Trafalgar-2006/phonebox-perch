@@ -143,3 +143,21 @@ test('the Standby tile turns the night screen on, and the panel keeps running un
   await page.clock.runFor(3_000); // a few ticks reach every widget on the page
   expect(errors).toEqual([]);
 });
+
+test('a 12-hour Standby clock keeps AM / PM small on the same line', async ({ page }) => {
+  await open(page, undefined, [{ id: 's1', type: 'standby', x: 6, y: 0, w: 3, h: 2 }]);
+  await page.evaluate(() => {
+    const c = JSON.parse(localStorage.getItem('pb-demo-config'));
+    c.display = { ...c.display, hour12: 'true' };
+    localStorage.setItem('pb-demo-config', JSON.stringify(c));
+  });
+  await page.reload();
+  await page.locator('.w-standby .key').click();
+  await expect(night(page)).toHaveClass(NIGHT);
+  const clock = page.locator('#nClock');
+  await expect(clock.locator('.n-ap')).toHaveText(/^(AM|PM)$/i);
+  const [box, ap, view] = await Promise.all([clock.boundingBox(), clock.locator('.n-ap').boundingBox(), page.viewportSize()]);
+  expect(ap.height).toBeLessThan(box.height / 2); // small, not a second line of clock-sized letters
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+});
