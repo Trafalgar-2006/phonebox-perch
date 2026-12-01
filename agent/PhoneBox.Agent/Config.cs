@@ -129,6 +129,8 @@ public sealed class WeatherConfig
     public string City { get; set; } = "Tallinn";
     public double Lat { get; set; } = 59.437;
     public double Lon { get; set; } = 24.745;
+    /// <summary>The place follows this computer's Windows location (see <see cref="WeatherFollow"/>).</summary>
+    public bool FollowPc { get; set; }
     /// <summary>
     /// "celsius" or "fahrenheit": how the panel shows temperatures. The forecast is always fetched in °C and converted
     /// on the phone, so a change applies to the cached forecast too and Custom HTML widgets keep Open-Meteo's values.

@@ -382,6 +382,7 @@
       's.weather.displayName': 'Display name',
       's.weather.lat': 'Latitude',
       's.weather.lon': 'Longitude',
+      's.weather.followPc': 'Follow this computer\'s location (Windows location, checked every 30 minutes)',
       's.weather.unit': 'Temperature unit',
       's.weather.unitC': 'Celsius (°C)',
       's.weather.unitF': 'Fahrenheit (°F)',
