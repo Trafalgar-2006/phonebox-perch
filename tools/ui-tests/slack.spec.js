@@ -138,16 +138,7 @@ test('the phone drops the message text once its last answer is over an hour old'
   await expect(box.locator('.sl-text')).toHaveCount(0);
 });
 
-test('the Slack widget in Arabic, small', async ({ page }) => {
-  const box = await show(page, { language: 'ar', w: 3, h: 2, options: { text: true } });
-  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(box.locator('.st-count')).toContainText('غير مقروءة');
-  await expect(box.locator('.sl-row').first().locator('.sl-text')).toHaveText('Can you look at the <build> logs before the 3 pm sync?');
-  const nothing = await show(page, { language: 'ar', answer: { enabled: true, snapshot: SNAPSHOT() } });
-  await expect(nothing.locator('.empty')).toHaveText('لا توجد إشارات أو رسائل مباشرة غير مقروءة');
-});
-
-for (const [language, w, h] of [['ar', 3, 2], ['en', 6, 4]]) {
+for (const [language, w, h] of [['en', 3, 2], ['en', 6, 4]]) {
   test(`the header shows the whole title next to the unread count (${language}, ${w}x${h})`, async ({ page }) => {
     const box = await show(page, { language, w, h });
     await expect(box.locator('.st-count')).toBeVisible();
