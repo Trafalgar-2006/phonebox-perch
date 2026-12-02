@@ -1,4 +1,4 @@
-package net.oxog.phonebox.deskpanel
+﻿package net.oxog.phonebox.deskpanel
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
@@ -524,7 +524,7 @@ class MainActivity : Activity(), SensorEventListener {
         askStandby(intent)
     }
 
-    /** A pairing link from the computer's QR code (Settings › Wi-Fi › Pair a phone over Wi-Fi): ask, then pair. */
+    /** A pairing link from the computer's QR code (Settings â€º Wi-Fi â€º Pair a phone over Wi-Fi): ask, then pair. */
     private fun handlePairingLink(intent: Intent?) {
         val pairing = AgentLink.PairLink.parse(intent?.data) ?: return
         intent?.data = null // not again after a configuration change
@@ -539,7 +539,7 @@ class MainActivity : Activity(), SensorEventListener {
             .pairingButtons(context)
     }
 
-    /** Dialog buttons as written: the default all-caps follows the phone's language ("PAİR" on a Turkish phone). */
+    /** Dialog buttons as written: the default all-caps follows the phone's language ("PAÄ°R" on a Turkish phone). */
     private fun AlertDialog.pairingButtons(context: Context): AlertDialog = apply {
         window?.decorView?.layoutDirection = context.resources.configuration.layoutDirection
         listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE).forEach { getButton(it)?.isAllCaps = false }
@@ -995,13 +995,7 @@ class MainActivity : Activity(), SensorEventListener {
         fun tvStatus(key: String): String = if (ok(key)) tv.status() else "{}"
 
         @JavascriptInterface
-        fun tvPair(key: String, host: String) { if (ok(key) && tvHost.matches(host)) tv.startPairing(host) }
-
-        @JavascriptInterface
-        fun tvCode(key: String, code: String) { if (ok(key)) tv.finishPairing(code) }
-
-        @JavascriptInterface
-        fun tvForget(key: String) { if (ok(key)) tv.forget() }
+        fun tvSetHost(key: String, host: String) { if (ok(key) && tvHost.matches(host)) tv.useHost(host) }
 
         /** One TV key press, by Android KeyEvent code. */
         @JavascriptInterface
@@ -1101,7 +1095,7 @@ class MainActivity : Activity(), SensorEventListener {
         @JavascriptInterface
         fun setVolumeKeys(key: String, enabled: Boolean) { if (ok(key)) volumeKeysFlipPages = enabled }
 
-        /** Whether the phone is set to 24-hour time (Settings › System › Date & time). */
+        /** Whether the phone is set to 24-hour time (Settings â€º System â€º Date & time). */
         @JavascriptInterface
         fun is24Hour(key: String): Boolean = if (ok(key)) DateFormat.is24HourFormat(this@MainActivity) else true
 

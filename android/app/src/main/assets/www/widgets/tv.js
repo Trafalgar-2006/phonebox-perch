@@ -1,5 +1,5 @@
 // The Flywell TV remote: a full remote for the TV page, and the key sender the trackpad uses in its TV mode. The tablet
-// talks to the TV itself over Wi-Fi (Android TV Remote protocol, TvRemote.kt), so it works without the computer.
+// talks to the TV itself over Wi-Fi (the TV's button listener, TvRemote.kt), so it works without the computer.
 import { bridge, h, haptic, toast } from '../main.js';
 import { W } from '../registry.js';
 
@@ -11,7 +11,7 @@ export const tvAvailable = () => typeof bridge?.tvKey === 'function';
 export const tvState = () => { try { return JSON.parse(bridge?.tvStatus?.() || '{}'); } catch (_) { return {}; } };
 export function tvKey(code) { if (tvAvailable()) bridge.tvKey(code); }
 
-// the shell's events (code shown, ready, closed, error) as a DOM event every remote on screen listens to
+// the shell's events (ready, error) as a DOM event every remote on screen listens to
 window.onTvEvent = (json) => {
   let e = {};
   try { e = JSON.parse(json); } catch (_) {}
@@ -37,35 +37,21 @@ W.tvremote = {
       btn('Rewind', TV.REWIND), btn('Play / pause', TV.PLAY), btn('Forward', TV.FORWARD),
       btn('Power', TV.POWER, 'power'), btn('Source', TV.INPUT), btn('Search', TV.SEARCH));
 
-    // pairing: once per TV; the TV shows a 6-character code
+    // the TV's address: set once; every key press after that connects by itself
     const status = h('div', 'tv-status');
     const ip = h('input', 'tv-in');
     Object.assign(ip, { type: 'text', inputMode: 'decimal', placeholder: 'TV IP address' });
     ip.setAttribute('aria-label', 'TV IP address');
-    const code = h('input', 'tv-in');
-    Object.assign(code, { type: 'text', placeholder: 'Code on the TV', maxLength: 6, autocapitalize: 'characters' });
-    code.setAttribute('aria-label', 'Code on the TV');
-    const pairBtn = h('button', 'tv-act', 'Pair with TV');
-    const codeBtn = h('button', 'tv-act', 'Confirm');
-    const forgetBtn = h('button', 'tv-act ghost', 'Pair again');
-    pairBtn.type = codeBtn.type = forgetBtn.type = 'button';
-    pairBtn.onclick = () => { haptic(); status.textContent = 'Asking the TV to show a code…'; bridge.tvPair(ip.value.trim()); };
-    codeBtn.onclick = () => { haptic(); status.textContent = 'Pairing…'; bridge.tvCode(code.value.trim()); };
-    forgetBtn.onclick = () => { haptic(); bridge.tvForget(); };
-    const codeRow = h('div', 'tv-coderow', code, codeBtn);
-    const pairing = h('div', 'tv-pairing', ip, pairBtn, codeRow);
-
-    const side = h('div', 'tv-side', h('div', 'w-title', 'TV'), status, pairing, forgetBtn);
-    const draw = (s = tvState(), note = '') => {
+    const connect = h('button', 'tv-act', 'Connect');
+    connect.type = 'button';
+    connect.onclick = () => { haptic(); status.textContent = 'Connecting…'; bridge.tvSetHost(ip.value.trim()); };
+    const side = h('div', 'tv-side', h('div', 'w-title', 'TV'), status, ip, connect);
+    const draw = (s = tvState()) => {
       ip.value = ip.value || s.host || '';
-      pairing.hidden = !!s.paired;
-      forgetBtn.hidden = !s.paired;
-      codeRow.hidden = !(note === 'code' || (note === 'error' && !codeRow.hidden)); // a wrong code keeps the field
-      status.textContent = note === 'code' ? 'Type the code the TV shows'
-        : s.ready ? `Connected to ${s.host}` : s.paired ? `Paired with ${s.host} · connects on the first key` : 'Not paired yet';
+      status.textContent = s.ready ? `Connected to ${s.host}` : `TV at ${s.host || '?'} · connects on the first key`;
       status.classList.toggle('on', !!s.ready);
     };
-    const onEvent = (e) => draw(e.detail, e.detail?.type);
+    const onEvent = (e) => draw(e.detail);
     document.addEventListener('pb:tv', onEvent);
     draw();
     box.append(h('div', 'tv-body', pad, keys, side));
