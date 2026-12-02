@@ -1,5 +1,6 @@
 import { API, PANEL_HEADERS, api, applyState, bridge, buzz, D, evSeq, fmtTime, h, en, haptic, icon, toast, store, t, tp, tpv } from '../main.js';
 import { W } from '../registry.js';
+import { TV, tvAvailable, tvKey } from './tv.js';
 
 let cached = null, at = 0, epoch = 0, pending = null;
 export function invalidateDeckState() {
@@ -890,7 +891,24 @@ W.trackpad = {
       if (scrollBarEl && scrollBar === 'right') rzoneEl.style.right = scrollBarWidth + 'px';
       pad.append(rzoneEl);
     }
-    box.append(h('div', 'w-title', o.title || en('Trackpad')), pad);
+    // Laptop | TV: the same pad drives the computer's pointer or, in TV mode, the TV through the tablet's own TV remote
+    // (swipe = arrows, tap = OK, right-click corner = Back, two fingers = volume). The choice stays on this tablet.
+    let toTv = tvAvailable() && store.get('padTarget', 'pc') === 'tv';
+    const hint = surface.querySelector('.deck-trackpad-hint');
+    const pcHint = hint.textContent;
+    const showMode = () => {
+      hint.textContent = toTv ? 'Swipe to move · Tap for OK · Right corner for Back · Two fingers for volume' : pcHint;
+      pad.classList.toggle('to-tv', toTv);
+    };
+    const target = tvAvailable() ? h('div', 'tp-target') : null;
+    if (target) for (const [v, label] of [['pc', 'Laptop'], ['tv', 'TV']]) {
+      const b = h('button', v === (toTv ? 'tv' : 'pc') ? 'on' : '', label);
+      b.type = 'button';
+      b.onclick = () => { haptic(); toTv = v === 'tv'; store.set('padTarget', v); target.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); showMode(); };
+      target.append(b);
+    }
+    box.append(h('div', 'tp-head', h('div', 'w-title', o.title || en('Trackpad')), target), pad);
+    showMode();
 
     if (!controlEnabled) {
       pad.classList.add('is-disabled');
@@ -915,7 +933,27 @@ W.trackpad = {
     }
     connectWs();
 
+    // TV mode: movement adds up into arrow presses (one per 70 px), a tap is OK, a right click is Back, a two-finger
+    // scroll turns the volume (one step per 40 px). Drags and gestures have no TV meaning and are dropped.
+    let tvX = 0, tvY = 0, tvScroll = 0;
+    function tvGesture(m) {
+      if (m.type === 'move') {
+        tvX += m.dx || 0; tvY += m.dy || 0;
+        if (Math.max(Math.abs(tvX), Math.abs(tvY)) < 70) return;
+        tvKey(Math.abs(tvX) > Math.abs(tvY) ? (tvX > 0 ? TV.RIGHT : TV.LEFT) : (tvY > 0 ? TV.DOWN : TV.UP));
+        tvX = tvY = 0;
+      } else if (m.type === 'click') { tvX = tvY = 0; tvKey(TV.OK); }
+      else if (m.type === 'rightClick') { tvX = tvY = 0; tvKey(TV.BACK); }
+      else if (m.type === 'scroll') {
+        tvScroll += m.delta ?? m.dy ?? 0;
+        if (Math.abs(tvScroll) < 40) return;
+        tvKey(tvScroll > 0 ? TV.VOL_DOWN : TV.VOL_UP);
+        tvScroll = 0;
+      }
+    }
+
     function send(msg) {
+      if (toTv) { tvGesture(msg); return; }
       // a click can move the computer's caret: the Dictation widget's keyboard starts afresh from there
       if (msg.type === 'click' || msg.type === 'rightClick' || msg.type === 'mousedown') document.dispatchEvent(new Event('pb:pointer'));
       if (ws && ws.readyState === WebSocket.OPEN) {

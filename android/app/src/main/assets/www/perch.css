@@ -306,3 +306,27 @@ input, textarea { caret-color: var(--accent, #ee2b2b); }
 /* ---- Standby in white instead of red (the tablet's Settings) ---- */
 body.sb-white #night { color: #e6e6e6; }
 body.sb-white #nDate, body.sb-white #nWx { color: #8c8c8c; }
+
+/* ---- TV remote (TV page) and the trackpad's Laptop | TV switch ---- */
+.tv-body { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr) minmax(0, .9fr); gap: 14px; height: 100%; padding: 4px; align-items: center; }
+.tv-pad { position: relative; aspect-ratio: 1; width: min(100%, 92cqh); justify-self: center; border-radius: 50%; background: var(--card-hi); }
+.tv-pad .tv-b { position: absolute; width: 30%; height: 30%; border-radius: 50%; background: none; font-size: 26px; }
+.tv-pad .up { top: 2%; left: 35%; } .tv-pad .down { bottom: 2%; left: 35%; }
+.tv-pad .left { left: 2%; top: 35%; } .tv-pad .right { right: 2%; top: 35%; }
+.tv-pad .ok { top: 32%; left: 32%; width: 36%; height: 36%; background: var(--accent, #ee2b2b); color: #000; font-weight: 800; font-size: 22px; }
+.tv-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tv-b { min-height: 54px; border: 0; border-radius: 14px; background: var(--card-hi); color: var(--text); font: inherit; font-size: 15px; font-weight: 650; }
+.tv-b:active { filter: brightness(1.4); transform: scale(.97); }
+.tv-b.power { color: var(--accent, #ee2b2b); }
+.tv-side { display: grid; gap: 10px; align-content: start; }
+.tv-status { color: var(--muted); font-size: 13px; }
+.tv-status.on { color: var(--text); }
+.tv-pairing, .tv-coderow { display: grid; gap: 8px; }
+.tv-in { min-height: 48px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--card-hi); color: var(--text); font: inherit; font-size: 16px; }
+.tv-act { min-height: 48px; border: 0; border-radius: 12px; background: var(--text); color: #000; font: inherit; font-weight: 700; }
+.tv-act.ghost { background: var(--card-hi); color: var(--muted); }
+.tp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tp-target { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--card-hi); }
+.tp-target button { min-height: 36px; padding: 0 14px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 650; }
+.tp-target button.on { background: var(--text); color: #000; }
+.deck-trackpad.to-tv { box-shadow: inset 0 0 0 2px var(--accent, #ee2b2b); }

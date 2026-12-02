@@ -78,6 +78,10 @@ class MainActivity : Activity(), SensorEventListener {
     // Set first in onDestroy: dictation and stream callbacks already queued on the UI thread then skip the destroyed WebView.
     private var destroyed = false
     private val dictation by lazy { Dictation(this) { script -> if (!destroyed) web.evaluateJavascript(script, null) } }
+    /** The Flywell TV remote (Blank page and the trackpad's TV mode); its events reach the page as window.onTvEvent. */
+    private val tv by lazy {
+        TvRemote(this) { json -> runOnUiThread { if (!destroyed) web.evaluateJavascript("window.onTvEvent && window.onTvEvent(${JSONObject.quote(json)})", null) } }
+    }
     private lateinit var link: AgentLink
     private lateinit var stream: AgentStream
     @Volatile private var resumed = false
@@ -983,6 +987,25 @@ class MainActivity : Activity(), SensorEventListener {
             val cleanDelta = if (delta.isFinite()) delta else 0f
             link.sendTrackpad(type, cleanDx, cleanDy, cleanDelta)
         }
+
+        // ---- the Flywell TV remote (TvRemote): the tablet talks to the TV itself over Wi-Fi ----
+        private val tvHost = Regex("^[A-Za-z0-9.-]{1,253}$")
+
+        @JavascriptInterface
+        fun tvStatus(key: String): String = if (ok(key)) tv.status() else "{}"
+
+        @JavascriptInterface
+        fun tvPair(key: String, host: String) { if (ok(key) && tvHost.matches(host)) tv.startPairing(host) }
+
+        @JavascriptInterface
+        fun tvCode(key: String, code: String) { if (ok(key)) tv.finishPairing(code) }
+
+        @JavascriptInterface
+        fun tvForget(key: String) { if (ok(key)) tv.forget() }
+
+        /** One TV key press, by Android KeyEvent code. */
+        @JavascriptInterface
+        fun tvKey(key: String, code: Int) { if (ok(key) && code in 1..400) tv.key(code) }
 
         // The WebView receives the saved agent preference. Remember it for pairing dialogs before the next connection.
         @JavascriptInterface
