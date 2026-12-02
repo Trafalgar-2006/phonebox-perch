@@ -48,8 +48,10 @@ class TvRemote(ctx: Context, private val tell: (String) -> Unit) {
             val now = Calendar.getInstance(); val end = Calendar.getInstance().apply { add(Calendar.YEAR, 30) }
             KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA, "AndroidKeyStore").apply {
                 initialize(KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)
-                    .setDigests(KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_NONE)
-                    .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
+                    // TLS 1.3 signs with RSA-PSS: a key without it fails the handshake (keystore INCOMPATIBLE_PADDING_MODE)
+                    .setDigests(KeyProperties.DIGEST_NONE, KeyProperties.DIGEST_SHA1, KeyProperties.DIGEST_SHA256,
+                        KeyProperties.DIGEST_SHA384, KeyProperties.DIGEST_SHA512)
+                    .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PSS, KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
                     .setKeySize(2048)
                     .setCertificateSubject(X500Principal("CN=atvremote/Perch"))
                     .setCertificateNotBefore(now.time).setCertificateNotAfter(end.time)
@@ -107,5 +109,5 @@ class TvRemote(ctx: Context, private val tell: (String) -> Unit) {
         link = l
     }
 
-    companion object { private const val KEY_ALIAS = "perch_tv_key" }
+    companion object { private const val KEY_ALIAS = "perch_tv_key_v2" }
 }
