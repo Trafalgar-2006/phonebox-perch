@@ -22,12 +22,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="NAudio" Version="3.3.0" />
+    <PackageReference Include="NAudio" Version="3.4.0" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- QR codes for pairing a phone over Wi-Fi (settings page) -->
-    <PackageReference Include="QRCoder" Version="1.9.0" />
+    <PackageReference Include="QRCoder" Version="1.10.0" />
   </ItemGroup>
 
   <ItemGroup>
